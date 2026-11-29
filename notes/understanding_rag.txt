@@ -1,0 +1,70 @@
+what is rag?
+
+retrieval augmented generation
+
+
+this fetches revelent data outside the model 
+and enhances the input with this data 
+providing richer context to improve output.
+
+
+why rag?
+
+1. helps reduce halluciation
+
+hallucination what is this?
+when the model gives a made up or incorrect answer
+
+2. its cheaper 
+retrieval index is a lookup system that helps an AI find relevant information in stored documents or messages.
+
+3. if we need to update or remove data its easier to update the retrieval index 
+
+
+
+
+what does embedding mean??
+This converts text into a vector a list of 1536 numbers 
+these numbers position the text as a point in space 
+similar meanings --> nearby points 
+unrelated meanings --> far apart 
+
+we measure closeness with cosine simularity 
+1 = same direction 
+0 = different direction 
+
+
+
+#definiitons 
+
+
+- retrieval --> finding the revelent chunks (the embedding search step)
+- generation --> writing the final answer with an LLM
+
+
+
+#confusion 
+
+- we also embed the users question too, temporarily to search 
+
+- Documents are embedded once and STORED. (One-time cost at ingestion.)
+- Queries are embedded fresh each time and THROWN AWAY after the search.
+-Each sentence becomes a vector. Vectors have angles. Angles have cosines.
+
+
+what is cosine?
+this is a function that takes an angle and returns a number -1 and 1 
+
+
+- A vector = an arrow with a direction and a length. It lives in space. One sentence → one arrow.
+- An angle = the gap between two arrows. You can't have an angle with just one arrow — there's nothing to measure against.
+- Cosine = a number describing that angle.
+
+
+
+what is a query?
+this is just a users question 
+In a RAG system:
+- User types: "how much is a highball?"
+- That text is the query.
+- Your code embeds it → gets a query vector → searches the DB → finds matching chunks → feeds them to the LLM.
