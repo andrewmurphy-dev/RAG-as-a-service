@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Full RAG Loop</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<main>
+
+<p class="meta">Lesson 1 · RAG for Project 1 · about 2 hours</p>
+<h1>The full RAG loop</h1>
+<p class="subtitle">You can already measure meaning with cosine similarity. Today you'll close the loop: retrieve, augment, generate.</p>
+
+<div class="box checkpoint">
+  <span class="label">Today's win</span>
+  <p>By the end you'll have <code>notes/rag_v1.py</code>, about 80 lines you wrote yourself. It answers questions about the original RAG paper <em>using the RAG paper</em>, cites the passages it used, and says “I don't know” when the paper has no answer.</p>
+<pre><code>$ uv run ... python rag_v1.py "Which Wikipedia dump does RAG use?"
+[1] 0.6xx  ...we use the December 2018 dump. Each Wikipedia article is split...
+...
+RAG uses the December 2018 Wikipedia dump [1].</code></pre>
+</div>
+
+<ol class="toc">
+  <li><a href="#warmup">Warm-up from memory</a> · 10 min</li>
+  <li><a href="#corrections">Two fixes to your notes</a> · 10 min</li>
+  <li><a href="#loop">The loop has two phases</a> · 20 min</li>
+  <li><a href="#build">Build v1, step by step</a> · 60 min</li>
+  <li><a href="#experiments">Run four experiments</a> · 15 min</li>
+  <li><a href="#quiz">Check yourself</a> · 10 min</li>
+</ol>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="warmup">1 · Warm-up from memory</h2>
+<p>Answer these without looking at your notes. Pulling an answer out of memory is what makes it stick; rereading only feels like it does.</p>
+
+<div class="recall">
+  <p class="q">In one or two sentences: why do we embed the documents only once, but embed the query every time?</p>
+  <div class="model"><strong>Model answer:</strong> Documents don't change between questions, so their embeddings are computed at ingest time and stored. You pay once. Each query is new, so it has to be embedded at query time, compared against the stored vectors, and then thrown away.</div>
+</div>
+
+<div class="recall">
+  <p class="q">What does RAG give you that asking the LLM directly doesn't? Give two reasons.</p>
+  <div class="model"><strong>Model answer</strong> (from your own notes): (1) fewer hallucinations, because the model answers from text you hand it rather than from its memory; (2) knowledge is easy to update: change the documents and re-embed, with no retraining. The RAG paper calls this second point <em>index hot-swapping</em> (§4.5).</div>
+</div>
+
+<div class="recall">
+  <p class="q">In <code>embed.py</code>, the highball sentence scored highest for “how much is a highball?”. What, mechanically, made it win?</p>
+  <div class="model"><strong>Model answer:</strong> Its embedding pointed in the most similar direction to the query's embedding, so the cosine of the angle between them was the largest of the three. Nothing matched on keywords. It was purely geometric closeness of meaning.</div>
+</div>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="corrections">2 · Two fixes to your notes</h2>
+
+<h3>Cosine 0 doesn't mean “different direction”</h3>
+<p>Your notes say <em>“1 = same direction, 0 = different direction”</em>. Close, but the full scale has three anchors:</p>
+<div class="table-wrap"><table>
+  <tr><th>cosine</th><th>angle</th><th>meaning for embeddings</th></tr>
+  <tr><td>1</td><td>0°</td><td>same direction: same meaning</td></tr>
+  <tr><td>0</td><td>90°</td><td>perpendicular: <strong>unrelated</strong></td></tr>
+  <tr><td>−1</td><td>180°</td><td>opposite direction</td></tr>
+</table></div>
+<p>“Different direction” could mean any of the last two. For ranking, all that matters is <em>bigger = more similar</em>.</p>
+
+<h3>With OpenAI embeddings, a dot product <em>is</em> cosine</h3>
+<p>Your <code>cos()</code> divides the dot product by the two vector lengths. But OpenAI's embeddings already have length 1, so dividing by <code>1 × 1</code> changes nothing.<span class="sidenote">OpenAI's FAQ: “OpenAI embeddings are normalized to length 1, which means that cosine similarity can be computed slightly faster using just a dot product.” <a href="https://developers.openai.com/api/docs/guides/embeddings">Embeddings guide</a>.</span> That lets you score <em>every</em> chunk at once with a single matrix multiplication:</p>
+<pre><code>scores = vectors @ query_vec      # (62, 1536) @ (1536,) → (62,): one score per chunk</code></pre>
+<p>You'll use this line in step 4. (Also: in your notes, “embeddings are floats not numbers”. Floats <em>are</em> numbers, specifically numbers with a decimal point, as you wrote right below it. An embedding is a list of floats.)</p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="loop">3 · The loop has two phases</h2>
+<p>Every RAG system, from your 80-line script to the original paper, splits into a phase you run <strong>once per document</strong> and a phase you run <strong>once per question</strong>.</p>
+
+<figure>
+<svg viewBox="0 0 720 250" role="img" aria-label="Ingest phase: PDF to chunks to embeddings to stored index. Query phase: question to query vector, retrieve top-k from the index, build prompt, LLM generates answer.">
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <g font-family="Source Serif 4, Georgia, serif" font-size="14" fill="currentColor">
+    <text x="0" y="22" font-style="italic" opacity=".7">Ingest · once · steps 1–3</text>
+    <text x="0" y="152" font-style="italic" opacity=".7">Query · every question · steps 4–6</text>
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="1.2">
+    <rect x="0" y="35" width="120" height="44" rx="5"/>
+    <rect x="160" y="35" width="120" height="44" rx="5"/>
+    <rect x="320" y="35" width="120" height="44" rx="5"/>
+    <rect x="480" y="35" width="150" height="44" rx="5" stroke-width="2"/>
+    <rect x="0" y="165" width="120" height="44" rx="5"/>
+    <rect x="160" y="165" width="120" height="44" rx="5"/>
+    <rect x="320" y="165" width="120" height="44" rx="5"/>
+    <rect x="480" y="165" width="100" height="44" rx="5"/>
+    <rect x="615" y="165" width="100" height="44" rx="5"/>
+  </g>
+  <g font-family="Source Serif 4, Georgia, serif" font-size="13.5" fill="currentColor" text-anchor="middle">
+    <text x="60" y="62">① load PDF</text>
+    <text x="220" y="62">② chunk</text>
+    <text x="380" y="62">③ embed</text>
+    <text x="555" y="62">stored vectors</text>
+    <text x="60" y="192">question</text>
+    <text x="220" y="192">embed query</text>
+    <text x="380" y="192">④ retrieve top-k</text>
+    <text x="530" y="192">⑤ augment</text>
+    <text x="665" y="192">⑥ generate</text>
+  </g>
+  <g stroke="currentColor" stroke-width="1.2" marker-end="url(#arr)">
+    <line x1="120" y1="57" x2="158" y2="57"/>
+    <line x1="280" y1="57" x2="318" y2="57"/>
+    <line x1="440" y1="57" x2="478" y2="57"/>
+    <line x1="120" y1="187" x2="158" y2="187"/>
+    <line x1="280" y1="187" x2="318" y2="187"/>
+    <line x1="440" y1="187" x2="478" y2="187"/>
+    <line x1="580" y1="187" x2="613" y2="187"/>
+    <line x1="555" y1="80" x2="395" y2="163" stroke-dasharray="4 3"/>
+  </g>
+  <text x="490" y="120" font-family="Source Serif 4, Georgia, serif" font-size="12" font-style="italic" fill="currentColor" opacity=".7">dot product vs every chunk</text>
+</svg>
+<figcaption>The dashed arrow is the only bridge between the phases: the query is compared against the stored vectors. Steps 1–3 are <em>R</em>'s preparation; step 4 is <em>R</em>etrieval; 5 is <em>A</em>ugmentation; 6 is <em>G</em>eneration.</figcaption>
+</figure>
+
+<h3>Augmentation is the step most people skip over</h3>
+<p>Steps 4 and 6 get the attention, but step 5 is where retrieval turns into an answer. You <strong>paste the retrieved chunks into the prompt</strong>, number them, and tell the LLM to answer only from them. The LLM never sees your vectors or your index. It only sees text.<span class="sidenote">Anthropic's guide to reducing hallucinations recommends exactly this: explicitly allow “I don't know”, restrict the model to the provided documents, and require citations. <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations">Reduce hallucinations</a>.</span></p>
+
+<h3>Your v1 vs. the paper you're indexing</h3>
+<p>Your corpus describes the same architecture you're building. Here is how the parts line up (all from <a href="https://arxiv.org/abs/2005.11401">Lewis et al. 2020</a>, §2–3):</p>
+<div class="table-wrap"><table>
+  <tr><th>Role</th><th>Your v1</th><th>The RAG paper</th></tr>
+  <tr><td>Corpus</td><td>1 paper, 19 pages</td><td>Wikipedia, December 2018 dump</td></tr>
+  <tr><td>Chunking</td><td>200 words, 40 overlap → 62 chunks</td><td>disjoint 100-word chunks → 21M “documents”</td></tr>
+  <tr><td>Embedder</td><td>OpenAI <code>text-embedding-3-small</code></td><td>DPR's document &amp; query encoders</td></tr>
+  <tr><td>Store + search</td><td>a NumPy matrix, <code>vectors @ q</code></td><td>a FAISS index (HNSW), maximum inner product search</td></tr>
+  <tr><td>Top-k</td><td>k = 3</td><td>k ∈ {5, 10} during training</td></tr>
+  <tr><td>Generator</td><td>Claude, prompted</td><td>BART-large (400M params), <em>fine-tuned</em></td></tr>
+</table></div>
+<p>One real difference: the paper <em>trains</em> its retriever and generator together. You'll <em>prompt</em> an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.</p>
+
+<div class="box source">
+  <span class="label">Primary source · read before building (≈20 min)</span>
+  <p><a href="https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide">Anthropic Cookbook: Retrieval Augmented Generation</a>. Read up to the end of the “basic RAG” section and skim the rest. It builds the same loop in code, then measures it, which is lesson 2. Its embedder (Voyage) and in-memory store differ from yours, and that's fine: the shape is identical.</p>
+</div>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="build">4 · Build v1, step by step</h2>
+<p>Write the script yourself in <code>notes/rag_v1.py</code>, one step at a time, running it after each checkpoint. The full solution is at the end. Use it to check yourself, not to copy from.</p>
+
+<h3>Setup</h3>
+<ol>
+  <li>Add <code>ANTHROPIC_API_KEY=...</code> to the repo's <code>.env</code>, next to your OpenAI key (get one at <a href="https://platform.claude.com">platform.claude.com</a>).</li>
+  <li>Download the corpus:
+<pre><code>cd notes
+curl -L -o data/rag-paper.pdf https://arxiv.org/pdf/2005.11401</code></pre></li>
+  <li>Run everything with this command (no project setup needed yet):
+<pre><code>uv run --with openai --with anthropic --with pypdf --with numpy --with python-dotenv \
+  python rag_v1.py "your question"</code></pre></li>
+</ol>
+<p class="sidenote">The total cost of this lesson is a fraction of a cent. The whole paper is roughly 13k tokens to embed, and each answer is a few thousand tokens.</p>
+
+<h3>Step 1 · Load the paper</h3>
+<p>Use <code>pypdf.PdfReader</code>, call <code>page.extract_text()</code> on each page, and join the pages with newlines. Print the number of pages and characters.</p>
+<div class="box checkpoint"><span class="label">Checkpoint</span>19 pages, about 69,000 characters. Now print the first 600 characters and <em>look</em> at them. Find the word “ﬁne-tuned”: that's a single ligature character <code>ﬁ</code>, not “f”+“i”. You'll also see “down-<br>stream” split across a line. Real extracted text is messy, and that mess goes straight into your embeddings. Write it in your notes as a failure mode to come back to.</div>
+
+<h3>Step 2 · Chunk it</h3>
+<p>Split the text into words. Take 200 words per chunk and start each new chunk 160 words after the last one, so neighbours share 40 words:</p>
+<pre><code>step = size - overlap                         # 160
+range(0, len(words) - overlap, step)          # start index of each chunk</code></pre>
+<p><strong>Why overlap?</strong> A chunk boundary can land in the middle of the one sentence that answers a question. Half of it ends up in each chunk, and neither half embeds well. Your roadmap calls this <em>chunk straddling</em>. Overlap is the cheap fix.<span class="sidenote">Why <code>- overlap</code> in the range? Without it, the last chunk can sit entirely inside the one before it, a duplicate that can steal a top-k slot.</span></p>
+<div class="recall">
+  <p class="q">Predict before you run: the paper is about 9,850 words. How many chunks will you get? Show the arithmetic.</p>
+  <div class="model">(9,847 − 40) / 160 ≈ 61.3, so you get <strong>62</strong> start positions, at 0, 160, …, 9,760. The last chunk is short (87 words). Run it and check.</div>
+</div>
+
+<h3>Step 3 · Embed once, cache to disk</h3>
+<p>Embed all 62 chunks in <strong>one</strong> API call (<code>input=</code> takes a list, as in <code>embed.py</code>). Then save both the chunks and the vectors with <code>np.savez("data/rag-paper.npz", chunks=..., vectors=...)</code>. On later runs, load the cache instead of calling the API. Step 3 is the <strong>last part of ingest</strong>: steps 1 + 2 + 3 together <em>are</em> ingest. Pay once, store, reuse.</p>
+<div class="box checkpoint"><span class="label">Checkpoint</span><code>vectors.shape == (62, 1536)</code>, and <code>np.linalg.norm(vectors[0])</code> prints ≈ 1.0. That's the unit length from section 2, confirmed with your own eyes.</div>
+
+<h3>Step 4 · Retrieve top-k</h3>
+<p>Embed the query, score every chunk with <code>vectors @ q</code>, and take the indices of the 3 highest scores (<code>np.argsort(scores)[::-1][:3]</code>). Print each hit's score and the first 90 characters of its text.</p>
+<div class="box checkpoint"><span class="label">Checkpoint</span>For “Which Wikipedia dump does RAG use?”, one of the top 3 should contain “December 2018 dump”. If it doesn't, print the scores and look at what <em>did</em> win. That's debugging retrieval, the most important RAG skill there is.</div>
+
+<h3>Step 5 · Augment: build the prompt</h3>
+<p>Write a <strong>system prompt</strong> with the rules and a <strong>user message</strong> with the evidence. Something like:</p>
+<pre><code>SYSTEM = """You answer questions using only the numbered context passages from a research paper.
+Cite the passages you used like [1] or [2].
+If the passages do not contain the answer, reply exactly:
+"I don't know based on the provided paper." Do not use outside knowledge."""
+
+user = """&lt;context&gt;
+[1] ...chunk text...
+[2] ...chunk text...
+[3] ...chunk text...
+&lt;/context&gt;
+
+Question: Which Wikipedia dump does RAG use?"""</code></pre>
+<p>Print the full prompt once and read it. That one string is <em>everything</em> the LLM will know.</p>
+
+<h3>Step 6 · Generate</h3>
+<pre><code>msg = claude.messages.create(
+    model=MODEL, max_tokens=500, system=SYSTEM,
+    messages=[{"role": "user", "content": user}],
+)
+print(msg.content[0].text)</code></pre>
+<div class="box checkpoint"><span class="label">Checkpoint</span>A one- or two-sentence answer that mentions December 2018 and cites a passage number. 🎉 That's a complete RAG system.</div>
+
+<details>
+<summary>Full solution (open only after you've written yours)</summary>
+<pre><code>"""v1 RAG over the original RAG paper: chunk → embed → retrieve → augment → generate."""
+import sys
+from pathlib import Path
+
+import numpy as np
+from anthropic import Anthropic
+from dotenv import load_dotenv
+from openai import OpenAI
+from pypdf import PdfReader
+
+load_dotenv()
+openai_client = OpenAI()
+claude = Anthropic()
+
+HERE = Path(__file__).parent
+PDF = HERE / "data" / "rag-paper.pdf"
+CACHE = HERE / "data" / "rag-paper.npz"
+EMBED_MODEL = "text-embedding-3-small"
+MODEL = "claude-haiku-5-5"
+CHUNK_WORDS, OVERLAP, TOP_K = 200, 40, 3
+
+SYSTEM = """You answer questions using only the numbered context passages from a research paper.
+Cite the passages you used like [1] or [2].
+If the passages do not contain the answer, reply exactly:
+"I don't know based on the provided paper." Do not use outside knowledge."""
+
+
+def load_text(path):
+    return "\n".join(page.extract_text() for page in PdfReader(path).pages)
+
+
+def chunk_words(text, size=CHUNK_WORDS, overlap=OVERLAP):
+    words = text.split()
+    step = size - overlap
+    return [" ".join(words[i : i + size]) for i in range(0, len(words) - overlap, step)]
+
+
+def embed(texts):
+    resp = openai_client.embeddings.create(model=EMBED_MODEL, input=texts)
+    return np.array([d.embedding for d in resp.data])
+
+
+def build_index():
+    """Ingest phase: runs the API once, then reuses the cache."""
+    if CACHE.exists():
+        data = np.load(CACHE)
+        return list(data["chunks"]), data["vectors"]
+    chunks = chunk_words(load_text(PDF))
+    vectors = embed(chunks)
+    np.savez(CACHE, chunks=np.array(chunks), vectors=vectors)
+    return chunks, vectors
+
+
+def retrieve(question, chunks, vectors, k=TOP_K):
+    q = embed([question])[0]
+    scores = vectors @ q  # unit-length vectors, so dot product == cosine
+    top = np.argsort(scores)[::-1][:k]
+    return [(float(scores[i]), str(chunks[i])) for i in top]
+
+
+def build_prompt(question, hits):
+    context = "\n\n".join(f"[{n}] {text}" for n, (_, text) in enumerate(hits, start=1))
+    return f"&lt;context&gt;\n{context}\n&lt;/context&gt;\n\nQuestion: {question}"
+
+
+def generate(question, hits):
+    msg = claude.messages.create(
+        model=MODEL,
+        max_tokens=500,
+        system=SYSTEM,
+        messages=[{"role": "user", "content": build_prompt(question, hits)}],
+    )
+    return msg.content[0].text
+
+
+if __name__ == "__main__":
+    chunks, vectors = build_index()
+    question = " ".join(sys.argv[1:]) or "Which Wikipedia dump does RAG use?"
+    hits = retrieve(question, chunks, vectors)
+    for n, (score, text) in enumerate(hits, start=1):
+        print(f"[{n}] {score:.3f}  {text[:90]}...")
+    print("\n" + generate(question, hits))</code></pre>
+</details>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="experiments">5 · Run four experiments</h2>
+<p>Now use the system to learn something. Run each question and write down, in <code>notes/lesson-0001-results.md</code>: the top-1 score, whether the right chunk was in the top 3, and whether the answer was correct.</p>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Question</th><th>What to watch for</th></tr>
+  <tr><td>1</td><td>Which Wikipedia dump does RAG use?</td><td>Baseline. Should be easy.</td></tr>
+  <tr><td>2</td><td>How many parameters does the generator have?</td><td>The chunk says “BART-large … 400M parameters” but never the word “generator” next to the number. Does meaning-based search still find it?</td></tr>
+  <tr><td>3</td><td>How much is a highball at BarTicket?</td><td>Nothing in the paper answers this. Does it refuse? What were the top scores? Compare them to the scores in Q1.</td></tr>
+  <tr><td>4</td><td>What's the difference between RAG-Sequence and RAG-Token?</td><td>The answer is spread across several passages. Try <code>TOP_K = 1</code> and then <code>5</code>. Does the answer change?</td></tr>
+</table></div>
+<div class="recall">
+  <p class="q">After running Q3: could you set a score cutoff to refuse <em>before</em> calling the LLM? What's the risk of doing that?</p>
+  <div class="model">Possibly. If off-topic questions score clearly lower than on-topic ones, a threshold could skip the LLM call entirely, which is cheaper and safer. The risk is that scores aren't calibrated across questions: a vaguely phrased real question can score low too, and you'd refuse something answerable. You can't choose a cutoff by gut feeling. You need a set of labelled questions and a number to watch. That's exactly lesson 2.</div>
+</div>
+<p class="sidenote">Keep that results file. Those four rows are the seed of your <em>golden set</em>, the labelled questions your roadmap wants in Postgres.</p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="quiz">6 · Check yourself</h2>
+<p class="score"></p>
+
+<div class="quiz">
+  <p class="q">1. In your v1, what happens at ingest time but not at query time?</p>
+  <button class="opt" data-correct>Chunks of the paper get embedded and stored</button>
+  <button class="opt">The user's question gets embedded and then compared</button>
+  <button class="opt">Claude reads the chunks and writes an answer</button>
+  <button class="opt">The top chunks get pasted into the prompt</button>
+  <div class="explain">Ingest = load, chunk, embed, store, once. Everything else in the list happens on every question.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">2. A query and a chunk have a cosine similarity of about 0. What does that tell you?</p>
+  <button class="opt">The two texts mean exactly the same thing</button>
+  <button class="opt" data-correct>The two texts are basically unrelated in meaning</button>
+  <button class="opt">The two texts mean completely opposite things here</button>
+  <button class="opt">One of the two vectors is all zeros</button>
+  <div class="explain">0 means perpendicular (90°), which for embeddings reads as “unrelated”. Same meaning is 1, opposite is −1.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">3. Why can v1 rank chunks with <code>vectors @ q</code> instead of the full cosine formula?</p>
+  <button class="opt">Dot products are always more accurate than cosine</button>
+  <button class="opt">NumPy has no function for computing vector norms</button>
+  <button class="opt">Chunks are short, so their vectors are tiny</button>
+  <button class="opt" data-correct>OpenAI embeddings already have a length of one</button>
+  <div class="explain">Cosine = dot / (|a|·|b|). With |a| = |b| = 1 the division does nothing, so the dot product <em>is</em> the cosine.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">4. Why do neighbouring chunks overlap by 40 words?</p>
+  <button class="opt">So the embedding API charges fewer total tokens</button>
+  <button class="opt">So every chunk has exactly the same meaning</button>
+  <button class="opt" data-correct>So a sentence split at a boundary survives</button>
+  <button class="opt">So Claude can see the whole paper together</button>
+  <div class="explain">Overlap guards against chunk straddling: a key sentence cut in half still appears whole in one of the two neighbours. It actually costs <em>more</em> tokens, not fewer.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">5. You ask about BarTicket highball prices. The paper has no answer. What should v1 do?</p>
+  <button class="opt" data-correct>Say the context does not contain the answer</button>
+  <button class="opt">Guess a likely price from Claude's own knowledge</button>
+  <button class="opt">Return the top chunk text as the answer</button>
+  <button class="opt">Keep retrieving more chunks until one finally matches</button>
+  <div class="explain">Top-k <em>always</em> returns k chunks, even when none is relevant. That's why the prompt has to permit and require “I don't know”. Your roadmap lists “confidently wrong answers when retriever misses” as a failure mode to hunt for.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">6. In the original RAG paper, what plays the role of your OpenAI embedding step?</p>
+  <button class="opt">The BART-large generator model</button>
+  <button class="opt">The FAISS nearest-neighbour index</button>
+  <button class="opt" data-correct>The DPR retriever's encoders</button>
+  <button class="opt">The December 2018 Wikipedia</button>
+  <div class="explain">DPR's document encoder embeds the 21M chunks, and its query encoder embeds the question. FAISS is the <em>store and search</em>, like your NumPy matrix. BART is the generator, like Claude.</div>
+</div>
+
+<div class="box ask">
+  <span class="label">Stuck, curious or unconvinced?</span>
+  <p>Ask me, your teacher, in the terminal. Paste an error, a surprising score, or a “but why…?”. Questions about your experiment results are especially useful: they tell me what lesson 2 should focus on.</p>
+</div>
+
+<p><strong>Keep:</strong> <a href="../reference/rag-loop.html">RAG loop cheat sheet</a>, the compressed version of this lesson for later review.<br>
+<strong>Next:</strong> lesson 2, <em>Measuring retrieval: a golden set and recall@k</em>. You can't improve what you can't measure, and your four experiments are the first rows.</p>
+
+<nav class="course"><span>Lesson 1 of the RAG course</span><a href="../reference/rag-loop.html">Cheat sheet →</a></nav>
+</main>
+</body>
+</html>

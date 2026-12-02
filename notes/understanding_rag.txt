@@ -29,9 +29,19 @@ these numbers position the text as a point in space
 similar meanings --> nearby points 
 unrelated meanings --> far apart 
 
-we measure closeness with cosine simularity 
-1 = same direction 
-0 = different direction 
+we measure closeness with cosine simularity
+cosine 0 doesnt mean different direction 
+
+
+cosine 1 --> same direction 
+cosine 0 --> perpindicular 
+cosine -1 --> not related 
+
+
+ Measures the angle (direction/meaning) between two vectors while ignoring their length:
+
+
+
 
 
 
@@ -68,3 +78,95 @@ In a RAG system:
 - User types: "how much is a highball?"
 - That text is the query.
 - Your code embeds it → gets a query vector → searches the DB → finds matching chunks → feeds them to the LLM.
+
+what are chunks ?
+Chunking: splitting a document's text into smaller pieces of a set size, before embedding. 
+so small chunks is more precise , larger chucks will give a vague answer 
+Chunking is what makes retrieval precise. Search can only be as specific as your chunks are.
+   The trade-off you'll keep tuning:
+    - Too big brings back the blur problem, and the prompt fills up with irrelevant text.
+    - Too small splits an answer across chunks, so no single chunk contains the whole fact. The overlap helps with this.
+
+
+embed --> send a piece of text to an embedding model 
+embed is the action 
+for you, OpenAI's text-embedding-3-small
+turn text into an vector 
+
+
+
+embedding is the result 
+
+
+
+ingest meaning --> prepare documents so they can be searched 
+
+
+
+ Embedding: a list of floats (1536 for text-embedding-3-small) that represents the meaning of a piece of text as a point in space, so that texts with similar meanings are close together.
+
+
+embeddings are computed at ingest time and stored
+At ingest time, right after chunking, you pass all the chunks to the embedding model in one batch. It returns one embedding per chunk, in the same order, and you store each embedding next to its chunk text.
+Ingest is only about the document data. Everything I just described (chunking, batching 62 chunks, storing) happens to the RAG paper, before anyone asks a question.
+
+
+the dot product ?
+the dot product multiplies matching elements of two vectors and adds them up into a single number.
+
+
+
+
+
+so the flow is here 
+
+
+1. load pdf 
+
+2. chunk (62 pieces, 200 words per piece)
+
+
+
+    chunk 1  (200 words) → embed → [0.013, -0.048, 0.221, ... ]   ← vector 1 (1536 floats)
+    chunk 2  (200 words) → embed → [0.007,  0.112, -0.035, ... ]  ← vector 2 (1536 floats)
+    chunk 3  (200 words) → embed → [...]                          ← vector 3
+    ...
+    chunk 62 (87 words)  → embed → [...]                          ← vector 62
+
+ each row = one chunk's vector, so there are 62 rows;
+    - each column = one position in the vector, so there are 1536 columns, because every vector has 1536 floats.
+
+
+
+
+3. embed (send a piece of text to an embedding model)
+
+4. store 
+
+
+
+
+
+
+
+
+so how does the system "search"
+
+
+we use this formula 
+
+scores = vectors @ query_vec      # (62, 1536) @ (1536,) → (62,): one score per chunk
+
+
+query vector -> users question , the question's embedding: one list of 1536 floats
+
+ It's the line that runs every time someone asks a question. It takes the 62 chunks that already exist and scores each one against the question.
+
+    What you need:
+    - @ here means "take the dot product of the question vector with every row".
+    - A dot product multiplies matching positions and adds them up. With unit-length vectors, that equals cosine similarity.
+    - Shapes: 62 rows of 1536 floats, @ one vector of 1536 floats, gives 62 scores. If you can explain those shapes, you understand the line.
+
+
+corpus meaning --> collection of documents 
+

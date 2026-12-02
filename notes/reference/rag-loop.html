@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Loop Cheat Sheet</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="meta">Reference · from <a href="../lessons/0001-the-full-rag-loop.html">Lesson 1</a></p>
+<h1>The RAG loop</h1>
+<p class="subtitle">Two phases, six steps. The LLM only ever sees text.</p>
+
+<h2>The six steps</h2>
+<div class="table-wrap"><table>
+  <tr><th></th><th>Step</th><th>Phase</th><th>v1 code</th><th>What can go wrong</th></tr>
+  <tr><td>1</td><td>Load</td><td>ingest · once</td><td><code>PdfReader(p).pages → extract_text()</code></td><td>ligatures (ﬁ), hyphenation, headers mixed into the text</td></tr>
+  <tr><td>2</td><td>Chunk</td><td>ingest · once</td><td>200 words, step 160 (40 overlap)</td><td>chunk straddling: an answer cut across a boundary</td></tr>
+  <tr><td>3</td><td>Embed + store</td><td>ingest · once</td><td>one batched call → <code>np.savez</code></td><td>re-embedding every run wastes money</td></tr>
+  <tr><td>4</td><td>Retrieve</td><td>query · every time</td><td><code>argsort(vectors @ q)[::-1][:k]</code></td><td>top-k <em>always</em> returns k chunks, relevant or not</td></tr>
+  <tr><td>5</td><td>Augment</td><td>query · every time</td><td>numbered chunks in <code>&lt;context&gt;</code> + rules in <code>system</code></td><td>no permission to say “I don't know” → hallucination</td></tr>
+  <tr><td>6</td><td>Generate</td><td>query · every time</td><td><code>claude.messages.create(system=…, messages=[…])</code></td><td>answer uses outside knowledge, or cites nothing</td></tr>
+</table></div>
+
+<h2>Similarity in one line</h2>
+<pre><code>scores = vectors @ q          # (n_chunks, 1536) @ (1536,) → (n_chunks,)</code></pre>
+<p>OpenAI embeddings are unit length, so dot product = cosine (<a href="https://developers.openai.com/api/docs/guides/embeddings">OpenAI FAQ</a>). Cosine: <strong>1</strong> same · <strong>0</strong> unrelated · <strong>−1</strong> opposite.</p>
+
+<h2>Grounding prompt skeleton</h2>
+<pre><code>system: Answer using only the numbered context passages.
+        Cite passages like [1]. If the answer is not in them, reply exactly:
+        "I don't know based on the provided paper." No outside knowledge.
+user:   &lt;context&gt;
+        [1] …  [2] …  [3] …
+        &lt;/context&gt;
+        Question: …</code></pre>
+<p>Source: <a href="https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations">Anthropic, Reduce hallucinations</a>.</p>
+
+<h2>Paper ↔ v1</h2>
+<div class="table-wrap"><table>
+  <tr><th>Role</th><th>RAG paper (Lewis et al. 2020)</th><th>Your v1</th></tr>
+  <tr><td>Embedder</td><td>DPR encoders (document + query)</td><td><code>text-embedding-3-small</code>, 1536-d</td></tr>
+  <tr><td>Chunks</td><td>disjoint 100-word, 21M, Wikipedia Dec 2018</td><td>200 words, 40 overlap, 62 chunks</td></tr>
+  <tr><td>Store/search</td><td>FAISS HNSW, max inner product</td><td>NumPy matrix + <code>@</code> (later: pgvector)</td></tr>
+  <tr><td>Generator</td><td>BART-large 400M, fine-tuned</td><td>Claude, prompted</td></tr>
+</table></div>
+
+<h2>Run it</h2>
+<pre><code>cd notes
+uv run --with openai --with anthropic --with pypdf --with numpy --with python-dotenv \
+  python rag_v1.py "your question"</code></pre>
+
+<nav class="course"><a href="../lessons/0001-the-full-rag-loop.html">← Lesson 1</a><span>Glossary: <code>notes/GLOSSARY.md</code></span></nav>
+</main>
+</body>
+</html>
