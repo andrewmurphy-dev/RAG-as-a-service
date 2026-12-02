@@ -7,6 +7,14 @@
 - Their own notes are in `understanding_rag.txt` and `embed.py`. They write plain-language definitions and put "confusion" sections in their notes. Keep using that style: concrete examples first.
 - v1 corpus is the RAG paper itself. The user explicitly wants "a version 1 first".
 
+- Wants **simple, short definitions first**. Long explanations up front feel vague or overwhelming. Add detail only after the one-liner lands.
+- Gets tripped up by overloaded words (send / embed / ingest) and by numbers that could be read two ways. Be literal.
+- Edits in nvim. Work from `~/RAG-as-a-service/notes` (on 2026-12-02 they opened `~/understanding_rag.txt` by mistake).
+
+## Progress
+- 2026-12-02: read lesson 1 up to the build section and asked many vocabulary questions (see LR-0002). **`rag_v1.py` not started yet.** Resume at lesson 1 §4 Setup (the ANTHROPIC_API_KEY step).
+- Glossary candidates waiting for evidence: ingest, chunking, corpus, top-k.
+
 ## Environment
 - `.env` at the repo root has `OPENAI_API_KEY`. No `ANTHROPIC_API_KEY` was seen on 2026-11-30, so lesson 1 asks them to add one.
 - No pyproject yet. Lessons run scripts with `uv run --with ...`.
