@@ -170,3 +170,35 @@ query vector -> users question , the question's embedding: one list of 1536 floa
 
 corpus meaning --> collection of documents 
 
+
+
+so the flow for the user sending a question 
+
+
+1. question 
+
+
+2. embed query 
+
+3. retrieve top k (very simialr to knn) 
+One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.
+pick the k chunks with the highest similarity scores.
+
+4. augment (this is where retrieval tuns into an answer)
+
+
+
+confusion 
+
+
+the prompt is the query + 
+the k nearest neighbors which is sent to claude in one message 
+The prompt contains the query and the text of the k nearest chunks. 
+
+- prompt = the full text sent to claude = the query + the TEXT of the top k ch
+unks.
+
+the prompt contains the query and the text of the k nearest chunks.
+NOT their vectors. claude reads words, not numbers.
+
+One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.

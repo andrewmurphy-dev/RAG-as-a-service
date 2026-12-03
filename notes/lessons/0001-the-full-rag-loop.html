@@ -140,7 +140,13 @@ RAG uses the December 2018 Wikipedia dump [1].</code></pre>
 
 <!-- ───────────────────────────────────────── -->
 <h2 id="build">4 · Build v1, step by step</h2>
-<p>Write the script yourself in <code>notes/rag_v1.py</code>, one step at a time, running it after each checkpoint. The full solution is at the end. Use it to check yourself, not to copy from.</p>
+<p><code>notes/rag_v1.py</code> is already written for you. Your job is the AI-engineer part: <strong>predict, read, run, explain</strong>. For each step below:</p>
+<ol>
+  <li><strong>Predict</strong> what it will print, and write the prediction in your notes.</li>
+  <li><strong>Read</strong> that step's function in <code>rag_v1.py</code>. Each one is marked ①–⑥.</li>
+  <li><strong>Run</strong> just that step: <code>python rag_v1.py --step N</code>. Compare the output with the Checkpoint box.</li>
+  <li><strong>Explain</strong> in one line in your notes: what the function does, and what would break without it.</li>
+</ol>
 
 <h3>Setup</h3>
 <ol>
@@ -201,7 +207,7 @@ print(msg.content[0].text)</code></pre>
 <div class="box checkpoint"><span class="label">Checkpoint</span>A one- or two-sentence answer that mentions December 2018 and cites a passage number. 🎉 That's a complete RAG system.</div>
 
 <details>
-<summary>Full solution (open only after you've written yours)</summary>
+<summary>The full script (same as <code>notes/rag_v1.py</code>, minus the <code>--step</code> runner)</summary>
 <pre><code>"""v1 RAG over the original RAG paper: chunk → embed → retrieve → augment → generate."""
 import sys
 from pathlib import Path

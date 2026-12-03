@@ -11,6 +11,8 @@
 - Gets tripped up by overloaded words (send / embed / ingest) and by numbers that could be read two ways. Be literal.
 - Edits in nvim. Work from `~/RAG-as-a-service/notes` (on 2026-12-02 they opened `~/understanding_rag.txt` by mistake).
 
+- **Code: the teacher writes it, and the user predicts, reads, runs, explains and breaks it on purpose** (chosen 2026-12-03). The user is learning AI-engineer skills (directing, reviewing, designing, measuring), not hand-typing. Design future lessons around reading and modifying provided code, not writing it from scratch.
+
 ## Progress
 - 2026-12-02: read lesson 1 up to the build section and asked many vocabulary questions (see LR-0002). **`rag_v1.py` not started yet.** Resume at lesson 1 §4 Setup (the ANTHROPIC_API_KEY step).
 - Glossary candidates waiting for evidence: ingest, chunking, corpus, top-k.
