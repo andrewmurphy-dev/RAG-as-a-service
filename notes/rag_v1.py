@@ -33,8 +33,8 @@ CACHE = HERE / "data" / "rag-paper.npz"
 EMBED_MODEL = "text-embedding-3-small"
 MODEL = "claude-haiku-5-5"
 CHUNK_WORDS = 200  # words per chunk
-OVERLAP = 40       # words shared by neighbouring chunks
-TOP_K = 3          # how many chunks go into the prompt
+OVERLAP = 40  # words shared by neighbouring chunks
+TOP_K = 3  # how many chunks go into the prompt
 
 SYSTEM = """You answer questions using only the numbered context passages from a research paper.
 Cite the passages you used like [1] or [2].
@@ -120,7 +120,9 @@ def show_hits(hits):
 def main():
     parser = argparse.ArgumentParser(description="v1 RAG over the RAG paper")
     parser.add_argument("question", nargs="*", help="your question")
-    parser.add_argument("--step", type=int, choices=range(1, 7), help="stop after this step")
+    parser.add_argument(
+        "--step", type=int, choices=range(1, 7), help="stop after this step"
+    )
     args = parser.parse_args()
     question = " ".join(args.question) or "Which Wikipedia dump does RAG use?"
     step = args.step or 6
