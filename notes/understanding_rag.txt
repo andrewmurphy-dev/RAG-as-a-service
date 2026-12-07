@@ -201,4 +201,62 @@ unks.
 the prompt contains the query and the text of the k nearest chunks.
 NOT their vectors. claude reads words, not numbers.
 
+
 One real difference: the paper trains its retriever and generator together. You'll prompt an off-the-shelf LLM instead. That's how almost all production RAG works today, and why your system needs no GPU.
+
+
+
+what is cashe?
+
+this is a saved copy of a result so u dont have to compute it again , u do the expensive work once 
+save the answer and next time read the save answer instead 
+ - Cache: saves a result so you don't recompute it.
+    - Hash: identifies the exact inputs, so the cache knows whether the saved result still matches
+
+
+in order to understand cashing , hashing , u really need to know;
+
+1. where the data comes from 
+2. where it travels 
+3. where its stored 
+4. what can change
+
+
+
+    data/rag-paper.pdf  (on your disk)
+       │  ① load: read locally, free
+       ▼
+    text in memory
+       │  ② chunk: in memory, free
+       ▼
+    62 chunks in memory
+       │  ③ embed: TRAVELS over the internet to OpenAI → costs money and time
+       ▼
+    62 vectors come back
+       │  store: written to disk
+       ▼
+    data/rag-paper.npz  ← CACHE: this is where it's worth saving
+
+
+    what is npz?
+
+    this is a NumPy file format for saving several arrays in one file.
+
+
+
+
+    Things to know:
+    - It's binary, not text. Opening it in nvim shows gibberish. To look inside, load it with NumPy.
+    - It's quick and compact for numbers, much better than saving 95,000 floats as text.
+    - It's only for v1. In the real service, Postgres/pgvector replaces this file. You'll have a table with a text column and a vector(1536) column, the same two things, stored in a database.
+
+
+    what is a binary file ?
+
+    this is a file that isnt meant to be read as a text
+
+
+
+     Why binary for the cache: your embeddings are about 95,000 floats. Storing them as packed numbers is smaller, much faster to load, and needs no converting from text back into numbers.
+
+
