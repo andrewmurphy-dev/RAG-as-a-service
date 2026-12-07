@@ -29,6 +29,7 @@ load_dotenv()  # finds the repo-root .env (OPENAI_API_KEY, ANTHROPIC_API_KEY)
 HERE = Path(__file__).parent
 PDF = HERE / "data" / "rag-paper.pdf"
 CACHE = HERE / "data" / "rag-paper.npz"
+# so above here is just a qol where u can run the python file from anywhere in the terminal
 
 EMBED_MODEL = "text-embedding-3-small"
 MODEL = "claude-haiku-5-5"
@@ -41,6 +42,8 @@ Cite the passages you used like [1] or [2].
 If the passages do not contain the answer, reply exactly:
 "I don't know based on the provided paper." Do not use outside knowledge."""
 
+# is triple uotes a doctring ?
+# no its a multiline string because it is asigned to the variable
 
 # ── INGEST ──────────────────────────────────────────────────────────────
 
