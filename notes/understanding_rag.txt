@@ -89,6 +89,7 @@ Chunking is what makes retrieval precise. Search can only be as specific as your
 
 
 embed --> send a piece of text to an embedding model 
+Embed is one step inside it: turn a piece of text into its vector.
 embed is the action 
 for you, OpenAI's text-embedding-3-small
 turn text into an vector 
@@ -100,7 +101,7 @@ embedding is the result
 
 
 ingest meaning --> prepare documents so they can be searched 
-
+Ingest is the whole prepare-once job: ① load → ② chunk → ③ embed + store.
 
 
  Embedding: a list of floats (1536 for text-embedding-3-small) that represents the meaning of a piece of text as a point in space, so that texts with similar meanings are close together.
@@ -170,7 +171,7 @@ query vector -> users question , the question's embedding: one list of 1536 floa
 
 corpus meaning --> collection of documents 
 
-
+Ingestion is the preparation step that happens before anyone asks a question: load the document → cut it into chunks → embed them → store them.
 
 so the flow for the user sending a question 
 
@@ -212,7 +213,11 @@ this is a saved copy of a result so u dont have to compute it again , u do the e
 save the answer and next time read the save answer instead 
  - Cache: saves a result so you don't recompute it.
     - Hash: identifies the exact inputs, so the cache knows whether the saved result still matches
+so hash lets you check whether they are 
 
+hash --> a function that turns any data into a short fixed-length called a fingerprint 
+same input : always the same fingerprint 
+any change a completely different fingerprint 
 
 in order to understand cashing , hashing , u really need to know;
 
@@ -236,7 +241,7 @@ in order to understand cashing , hashing , u really need to know;
        │  store: written to disk
        ▼
     data/rag-paper.npz  ← CACHE: this is where it's worth saving
-
+:
 
     what is npz?
 
@@ -258,5 +263,188 @@ in order to understand cashing , hashing , u really need to know;
 
 
      Why binary for the cache: your embeddings are about 95,000 floats. Storing them as packed numbers is smaller, much faster to load, and needs no converting from text back into numbers.
+
+
+
+
+
+
+####hash confusion 
+
+
+what is a hash ?
+
+a hash function turns data of ANY size into an output of ONE fixed size 
+the output is called the hash or digest 
+
+
+
+ - you can't reverse it. a hash identifies data, it doesn't store it.
+
+
+  #confusion
+
+  so a hash function works on bytes 
+  it takes a sequence of bytes as input and producses the digest from them 
+
+
+    all files are bytes.
+    text file   = bytes that represent characters (readable in nvim)
+    binary file = bytes that represent other data (gibberish in nvim)
+    a hash works on the raw bytes, so it can fingerprint any file, text or binary.
+
+
+
+    "fixed size" does NOT mean everything gets the same hash.
+    it means every hash is the same LENGTH.
+
+    "hi"          (2 bytes)       -> 8f4343...7aa4   (64 chars)
+    rag-paper.pdf (885,323 bytes) -> 23e324...1233   (64 chars)
+
+    same length, totally different characters.
+
+
+    length is how many characters there are 
+    Characters = which characters, in which order → completely different.
+
+
+  Phone numbers work the same way. Every Japanese mobile number has 11 digits, which is the same length:
+
+    090-1234-5678
+    080-9876-5432
+
+
+
+   Hashes are just like that:
+
+    8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4   ← "hi"
+    23e3249e9a1e75418d82efecab0ea8c4d033b89c93742f63208d47ce01f21233   ← the PDF
+
+
+
+    so how do you check the difference 
+        to compare two hashes: check they are exactly equal (old_hash == new_hash).
+    equal -> same data. not equal -> different data. nothing in between.
+
+
+    so you need to hash , when you have to answer "is this exactly the same data as before!? "
+
+    reach for a hash when you store something expensive (embeddings, results), and o
+    you need a cheap, reliable way to tell later whether it still matches its source.
+
+
+    so hash and digest is the output (the fingerprint it self)
+
+    hashing , the act of runnign data through a hash function 
+
+
+
+
+
+
+what is .npz file ? this is a numpy file that stores several named arrays 
+in one binary file 
+
+
+
+so npz is a cashe because its a saved copy of a result you could always recompute 
+
+- The source is the PDF, plus the chunk settings, plus the embedding model.
+    - The result is the chunks and their embeddings. That takes an OpenAI call to make.
+    - The `.npz` saves that result so the next run skips the OpenAI call.
+
+    That's the definition of a cache: expensive result, saved, reused instead of recomputed
+
+     The hash tells us if the text has changed. If it hasn't, we reuse the stored embeddings.
+    │
+    │ When a question comes in, it gets embedded too, and compared against those stored embeddings.
+
+
+   Without it, you have two bad options:
+    - Always re-embed: you pay OpenAI again for data you already embedded.
+    - Never re-embed: if the document did change, your queries search outdated embeddings and get wrong answers. That's your issue #6.
+
+
+
+###confusion of storage 
+
+the embedding is stored 
+the text is chunks is stored 
+we hash the chunks 
+
+
+    │          chunk           │     embedding      │  hash   │
+    ├──────────────────────────┼────────────────────┼─────────┤
+    │ "Refunds within 30 days" │ [0.12, -0.04, ...] │ a3f9... │
+
+
+
+
+
+
+##measuring retrieval 
+
+
+what is a retrieval index?
+
+    the stored, searchable form of my documents.
+    in:  the query vector
+    out: the top k closest chunks
+
+    in v1 it holds 2 things:
+    - vectors -> get searched
+    - chunks  -> the text that gets returned
+
+    ingest BUILDS the index. every query SEARCHES it.
+
+    if the paper changes -> re-ingest, the index updates.
+    claude is not retrained.
+
+
+    #confusion
+
+    index vs .npz
+    - index = the data itself (chunks + vectors)
+    - .npz  = the file it's saved in (later: postgres)
+
+    "index" in databases also means a structure that speeds up lookups
+    (like HNSW in pgvector). v1 doesn't have one, it checks all 62 chunks.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+##runnign the code 
+
+
+run the file 
+    python rag_v1.py --step 1
+
+
+
+what happened?
+
+the PDF --> binary file went in 
+and one long string of text came out 
+
+load creates the text flaws 
+
+turning PDF into a text is messy , so you get things like fi and down- / stream 
+
+
+chunk passes those flaws along and can add its own , it cuts every 200 words without caring about meaning 
+
 
 

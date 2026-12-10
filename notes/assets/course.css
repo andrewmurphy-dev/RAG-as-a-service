@@ -107,13 +107,24 @@ nav.course { font-size: .85rem; color: var(--muted); display: flex; justify-cont
 .recall .model { border-top: 1px dashed var(--rule); padding-top: .6rem; }
 .score { font-size: .9rem; color: var(--muted); }
 
+.numeric { margin: 1.4rem 0; padding: 1rem 1.1rem; border: 1px solid var(--rule); border-radius: 6px; }
+.numeric .q { font-weight: 600; margin: 0 0 .6rem; }
+.numeric-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.numeric input { font: inherit; font-size: .95rem; width: 9rem; padding: .3rem .5rem; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; }
+.numeric button { font: inherit; font-size: .85rem; padding: .3rem .8rem; border-radius: 4px; cursor: pointer; background: var(--fg); color: var(--bg); border: 0; }
+.numeric .fb { font-size: .9rem; }
+.numeric.right { border-color: var(--ok); background: var(--ok-bg); }
+.numeric.wrong { border-color: var(--bad); }
+.numeric .explain { display: none; margin-top: .7rem; font-size: .92rem; }
+.numeric.done .explain { display: block; }
+
 @media print {
   :root { --bg: #fff; --fg: #000; }
   main { max-width: none; margin: 0; padding: 0; }
   .sidenote { float: none; width: auto; margin: .4rem 0; }
   .quiz button.opt { border: 1px solid #999; }
-  .quiz .explain, .recall .model { display: block; }
-  .recall textarea, .recall button, nav.course { display: none; }
+  .quiz .explain, .recall .model, .numeric .explain { display: block; }
+  .recall textarea, .recall button, .numeric-row, nav.course { display: none; }
   a { color: inherit; }
   h2 { break-after: avoid; }
   pre, .box, .quiz { break-inside: avoid; }
