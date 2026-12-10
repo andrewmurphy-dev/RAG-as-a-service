@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retrieval Eval Cheat Sheet</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="meta">Reference · from <a href="../lessons/0002-measuring-retrieval-recall-at-k.html">Lesson 2</a></p>
+<h1>Measuring retrieval</h1>
+<p class="subtitle">Measure retrieval before you tune generation. If the right chunk isn't retrieved, no prompt can fix the answer.</p>
+
+<h2>Definitions</h2>
+<div class="table-wrap"><table>
+  <tr><th>Term</th><th>Meaning</th></tr>
+  <tr><td><strong>Golden set</strong></td><td>a fixed list of test questions, each labelled with where its answer lives</td></tr>
+  <tr><td><strong>Evidence phrase</strong></td><td>a short exact snippet from the corpus that answers the question; a chunk containing it is a hit</td></tr>
+  <tr><td><strong>Rank</strong></td><td>position of the first chunk containing the evidence (1 = top)</td></tr>
+  <tr><td><strong>recall@k</strong></td><td>fraction of questions with rank ≤ k</td></tr>
+</table></div>
+
+<h2>Formula</h2>
+<pre><code>recall@k = (# questions with rank ≤ k) / (# questions)
+
+ranks = [1, 4, 2, 9, 3]  →  recall@1 = 0.2   recall@3 = 0.6   recall@5 = 0.8</code></pre>
+
+<h2>Core lines</h2>
+<pre><code>q_vectors = embed(questions)              # (n_q, 1536), one API call
+scores    = q_vectors @ vectors.T         # (n_q, n_chunks)
+rankings  = np.argsort(-scores, axis=1)   # chunk ids, best first, per question</code></pre>
+
+<h2>Golden-set rules</h2>
+<ul>
+  <li><strong>Paraphrase.</strong> Questions copied from the corpus inflate recall (style mismatch).</li>
+  <li><strong>Mix styles</strong>: casual, typos, and answers from across the whole document.</li>
+  <li><strong>Evidence short and specific</strong>: under the 40-word overlap, and not a word found everywhere.</li>
+  <li><strong>Label with text, not chunk ids.</strong> Ids change when chunking changes.</li>
+  <li><strong>A missing evidence phrase is a golden-set bug</strong>, not a retrieval failure. Check it first.</li>
+</ul>
+
+<h2>Reading the result</h2>
+<div class="table-wrap"><table>
+  <tr><th>You see</th><th>It means</th><th>Look at</th></tr>
+  <tr><td>low recall@k</td><td>the right chunks aren't reaching the prompt</td><td>chunking, embedding model, hybrid search, reranking</td></tr>
+  <tr><td>high recall@k, wrong answers</td><td>retrieval works, generation doesn't</td><td>prompt, faithfulness (LLM-as-judge)</td></tr>
+  <tr><td>recall@5 ≫ recall@3</td><td>right chunks are found but ranked low</td><td>a bigger <code>TOP_K</code>, or a reranker</td></tr>
+</table></div>
+
+<h2>Run it</h2>
+<pre><code>cd notes
+uv run --with openai --with pypdf --with numpy --with python-dotenv python eval_retrieval.py [golden.json]</code></pre>
+<p>Source: <a href="https://jxnl.co/writing/2024/05/22/systematically-improving-your-rag/">Jason Liu, Systematically Improving Your RAG</a>.</p>
+
+<nav class="course"><a href="../lessons/0002-measuring-retrieval-recall-at-k.html">← Lesson 2</a><a href="rag-loop.html">RAG loop cheat sheet →</a></nav>
+</main>
+</body>
+</html>

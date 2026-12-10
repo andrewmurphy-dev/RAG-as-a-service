@@ -1,0 +1,12 @@
+[
+  {"question": "Which snapshot of Wikipedia does the system search over?", "evidence": "we use the December 2018 dump"},
+  {"question": "How big is the model that writes the answers?", "evidence": "with 400M parameters"},
+  {"question": "What hardware did they train on?", "evidence": "8, 32GB NVIDIA V100 GPUs"},
+  {"question": "do i need a gpu just to search the documents?", "evidence": "sufficiently fast on CPU"},
+  {"question": "Why is the document encoder left alone during training?", "evidence": "updating the document encoder BERTd during training is costly"},
+  {"question": "What's the difference between the two RAG variants?", "evidence": "RAG-Token, can predict each target token based on a different document"},
+  {"question": "can u change what it knows without retraining it", "evidence": "Index hot-swapping"},
+  {"question": "How close does it get to the best fact-checking systems?", "evidence": "within 4.3% of state-of-the-art"},
+  {"question": "what broke when they tried it for writing stories", "evidence": "the retrieval component would"},
+  {"question": "How do they cut up the Wikipedia articles?", "evidence": "split into disjoint 100-word chunks"}
+]

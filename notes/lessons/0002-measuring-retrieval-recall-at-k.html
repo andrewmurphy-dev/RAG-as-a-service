@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measuring Retrieval</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<main>
+
+<p class="meta">Lesson 2 · RAG for Project 1 · about 2 hours</p>
+<h1>Measuring retrieval</h1>
+<p class="subtitle">A golden set and recall@k: your first real number for v1.</p>
+
+<div class="box checkpoint">
+  <span class="label">Today's win</span>
+  <p>You'll run one command and get a number that says how well your retriever works:</p>
+<pre><code>$ python eval_retrieval.py
+...
+20 questions · 62 chunks · chunk size 200 words
+recall@1: 0.__
+recall@3: 0.__
+recall@5: 0.__</code></pre>
+  <p>Ten of the questions are yours. From then on, every change you make to v1 can be judged by this number instead of by gut feeling.</p>
+</div>
+
+<ol class="toc">
+  <li><a href="#warmup">Warm-up from memory</a> · 10 min</li>
+  <li><a href="#ingest">Finish lesson 1's ingest</a> · 10 min</li>
+  <li><a href="#why">Why measure retrieval first</a> · 15 min</li>
+  <li><a href="#defs">Two definitions</a> · 15 min</li>
+  <li><a href="#run">Read and run the eval</a> · 20 min</li>
+  <li><a href="#write">Write ten questions of your own</a> · 35 min</li>
+  <li><a href="#quiz">Check yourself</a> · 10 min</li>
+</ol>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="warmup">1 · Warm-up from memory</h2>
+<p>Don't look at your notes. Spacing these out over a week is what moves them from “I read that” to “I know that”.</p>
+
+<div class="recall">
+  <p class="q">Ingest vs. embed: what's the difference, in one line each?</p>
+  <div class="model"><strong>Ingest</strong> is the whole prepare-once job: ① load → ② chunk → ③ embed + store. <strong>Embed</strong> is one step inside it: turn a piece of text into its vector.</div>
+</div>
+
+<div class="recall">
+  <p class="q">What exactly does the prompt sent to Claude contain?</p>
+  <div class="model">The query plus the <strong>text</strong> of the top-k chunks (not their vectors), with the rules sent alongside as the system prompt. Vectors find the chunks; text answers the question.</div>
+</div>
+
+<div class="recall">
+  <p class="q">Cache vs. hash, one line each. And which open GitHub issue is about them?</p>
+  <div class="model"><strong>Cache</strong>: a saved result, so you don't recompute it. <strong>Hash</strong>: a fingerprint of the inputs, so you know whether the saved result still matches. Issue <strong>#6</strong>: <code>build_index()</code> never checks whether <code>rag-paper.npz</code> is stale. Keep it in mind: lesson 3 changes the chunk size.</div>
+</div>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="ingest">2 · Finish lesson 1's ingest</h2>
+<p><code>notes/data/</code> has no <code>rag-paper.npz</code> yet, so step ③ has never run. This lesson needs it, but <strong>only steps ①–④</strong>. Retrieval is all you'll measure today, so Claude isn't needed and neither is an Anthropic key. From <code>notes/</code>:</p>
+<pre><code>uv run --with openai --with anthropic --with pypdf --with numpy --with python-dotenv \
+  python rag_v1.py --step 3
+uv run ... python rag_v1.py --step 4 "Which Wikipedia dump does RAG use?"</code></pre>
+<div class="box checkpoint"><span class="label">Checkpoint</span>Step 3 prints <code>(62, 1536)</code> and a length of ≈ 1.0, and <code>data/rag-paper.npz</code> now exists. Step 4 prints three chunks with scores, and one should mention “December 2018 dump”.</div>
+<p class="sidenote">This is the first time your OpenAI key is used for v1. Embedding the whole paper costs a fraction of a cent, and only once: that's the cache at work.</p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="why">3 · Why measure retrieval first</h2>
+<p>RAG can fail in two places: <strong>retrieval</strong> (the right chunk never reaches the prompt) or <strong>generation</strong> (the right chunk is there, but the answer is wrong). They need different fixes, so you measure them separately.</p>
+<p>Retrieval comes first because <strong>if the right chunk isn't in the top k, no prompt can save the answer</strong>. Claude only sees the text you hand it. Tuning the prompt while retrieval is broken is polishing the wrong half.<span class="sidenote">Jason Liu makes this the first rule of improving RAG: build synthetic questions, measure retrieval precision and recall, and don't touch answer synthesis until retrieval is checked. <a href="https://jxnl.co/writing/2024/05/22/systematically-improving-your-rag/">Systematically Improving Your RAG</a>.</span></p>
+<p>It's also the cheapest thing to measure. Retrieval needs no LLM and no judge, just “was the right chunk in the list?”, which code can check exactly. Your roadmap's eval stack starts here for that reason: recall@1, 3 and 5 come before faithfulness and answer correctness.</p>
+
+<div class="box source">
+  <span class="label">Primary source · read first (≈20 min)</span>
+  <p><a href="https://jxnl.co/writing/2024/05/22/systematically-improving-your-rag/">Jason Liu, “Systematically Improving Your RAG”</a>. Read the sections on synthetic data and on precision/recall. It's the plan you're following today, written by someone who consults on production RAG.</p>
+</div>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="defs">4 · Two definitions</h2>
+
+<p><strong>Golden set</strong>: a fixed list of test questions, each labelled with the right answer. For retrieval, “the right answer” means <em>where in the corpus the answer lives</em>.</p>
+<p><strong>recall@k</strong>: the fraction of golden questions whose answer appears somewhere in the top k retrieved chunks. 1.0 = every question's answer was retrieved; 0.0 = none was.</p>
+<p class="sidenote">With one answer location per question, as here, this is sometimes called <em>hit rate@k</em>. When a question has several relevant chunks, recall@k is the share of them found. You'll meet that version later.</p>
+
+<h3>How v1 labels “where the answer lives”</h3>
+<p>Each golden item is a question plus an <strong>evidence phrase</strong>: a short, exact snippet from the paper that answers it.</p>
+<pre><code>{"question": "Which snapshot of Wikipedia does the system search over?",
+ "evidence": "we use the December 2018 dump"}</code></pre>
+<p>A retrieved chunk counts as a hit if it <em>contains</em> the evidence phrase. Why a phrase and not “chunk 11”? Because chunk numbers depend on the chunk size: change 200 to 300 words and chunk 11 holds different text. A phrase stays true whatever the chunking, which is exactly what you need to <em>compare</em> chunk sizes in lesson 3.</p>
+<p class="sidenote">Keep evidence phrases shorter than the 40-word overlap. Then a phrase can't be cut in half by a chunk boundary: it always sits whole inside at least one chunk. That's the overlap from lesson 1 doing its job.</p>
+
+<h3>Compute it by hand</h3>
+<p>For each question, the eval finds the <strong>rank</strong> of the first chunk containing the evidence (1 = the top chunk). Five questions came back with these ranks:</p>
+<div class="table-wrap"><table>
+  <tr><th>question</th><td>Q1</td><td>Q2</td><td>Q3</td><td>Q4</td><td>Q5</td></tr>
+  <tr><th>rank of evidence</th><td>1</td><td>4</td><td>2</td><td>9</td><td>3</td></tr>
+</table></div>
+
+<div class="numeric" data-answer="0.2" data-tolerance="0.001">
+  <p class="q">recall@1 = ?</p>
+  <div class="explain">Only Q1 has rank ≤ 1, so 1 of 5 questions gives 0.2.</div>
+</div>
+<div class="numeric" data-answer="0.6" data-tolerance="0.001">
+  <p class="q">recall@3 = ?</p>
+  <div class="explain">Ranks ≤ 3: Q1 (1), Q3 (2), Q5 (3). That's 3 of 5, so 0.6.</div>
+</div>
+<div class="numeric" data-answer="0.8" data-tolerance="0.001">
+  <p class="q">recall@5 = ?</p>
+  <div class="explain">Add Q2 (rank 4): 4 of 5, so 0.8. Q4 (rank 9) still misses.</div>
+</div>
+
+<div class="recall">
+  <p class="q">v1 uses <code>TOP_K = 3</code>. In plain words, what does recall@3 = 0.6 mean for the answers Claude would give on these five questions?</p>
+  <div class="model">For 2 of the 5 questions (Q2 and Q4), the chunk with the answer never reaches the prompt. Claude can't answer those correctly. At best it says “I don't know”, at worst it makes something up. Raising <code>TOP_K</code> to 5 would rescue Q2 but not Q4, at the cost of a longer prompt.</div>
+</div>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="run">5 · Read and run the eval</h2>
+<p>Two new files in <code>notes/</code>:</p>
+<ul>
+  <li><code>golden_v1.json</code>: 10 starter questions. I checked every evidence phrase against the paper's extracted text. Note that four are written casually (“do i need a gpu…”), the way a real user types.</li>
+  <li><code>eval_retrieval.py</code>: about 60 lines. It reuses <code>build_index()</code> and <code>embed()</code> from <code>rag_v1.py</code>, so it measures <em>your</em> retriever, not a copy.</li>
+</ul>
+
+<h3>Read it first</h3>
+<p>Open <code>eval_retrieval.py</code> and find these three lines. Explain each in your notes in your own words:</p>
+<pre><code>q_vectors = rag_v1.embed(questions)        # (a)
+scores = q_vectors @ vectors.T             # (b)
+rankings = np.argsort(-scores, axis=1)     # (c)</code></pre>
+<div class="recall">
+  <p class="q">Line (b) is your lesson-1 “MVP line” for many questions at once. With 10 questions and 62 chunks, what's the shape of <code>scores</code>, and what is one row?</p>
+  <div class="model"><code>(10, 62)</code>. Each row is one question's score against every chunk, the same 62 numbers <code>vectors @ q</code> gave you for a single question. (a) embeds all 10 questions in one API call; (c) sorts each row so the best-scoring chunk ids come first.</div>
+</div>
+
+<h3>Predict, then run</h3>
+<div class="recall">
+  <p class="q">Write your prediction: what will recall@1, recall@3 and recall@5 be? Which question do you expect to miss, and why?</p>
+  <div class="model">There's no right number, only an honest guess. The point is to notice what surprises you. Good candidates to miss: the casual ones (“what broke when they tried it for writing stories”) whose words don't match the paper's, and questions whose answer sits in the appendix next to unrelated material.</div>
+</div>
+<pre><code>uv run --with openai --with pypdf --with numpy --with python-dotenv python eval_retrieval.py</code></pre>
+<p>The output lists each question with its rank, flags misses at k = 3, and ends with the three recall numbers.</p>
+
+<h3>Investigate one miss</h3>
+<p>Pick a question marked <code>← miss @3</code> and run it through step ④ to see what beat the right chunk:</p>
+<pre><code>uv run ... python rag_v1.py --step 4 "the missed question"</code></pre>
+<p>Write down in <code>notes/lesson-0002-results.md</code> <em>why</em> you think the winners won. Did they share words with the question? Did they come from the references list? This is the core debugging skill of RAG, and it's exactly what lessons 3, 6 and 7 (chunking, hybrid search, reranking) try to fix.</p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="write">6 · Write ten questions of your own</h2>
+<p>This is the main skill of the lesson. A golden set is only as good as its questions, and writing them is human work: you decide what your users will actually ask.</p>
+<ol>
+  <li>Skim the paper (<code>data/rag-paper.pdf</code>) and pick a fact.</li>
+  <li><strong>Write the question in your own words</strong>, the way a curious user would ask it. Don't reuse the paper's phrasing.</li>
+  <li>Copy a short <strong>evidence phrase</strong> (5–15 words) from the paper that answers it.</li>
+  <li>Add it to <code>golden_v1.json</code> in the same format.</li>
+</ol>
+
+<div class="box warn">
+  <span class="label">The trap your roadmap warns about</span>
+  <p>“Eval set drawn only from the corpus (same style as docs) → over-optimistic numbers.” If your question copies the paper's words, it matches the right chunk word for word and recall looks great. Real users don't talk like papers. Mix it up: at least three casual questions, at least one with a typo or slang, and at least two whose answer is in the <em>second half</em> of the paper.</p>
+</div>
+
+<p>Rules for evidence phrases:</p>
+<ul>
+  <li><strong>Exact</strong>: copied from the paper. Case and line breaks don't matter, because the script normalizes them.</li>
+  <li><strong>Short</strong>: well under 40 words, so the overlap guarantees it sits whole in one chunk.</li>
+  <li><strong>Specific</strong>: “we use the December 2018 dump”, not just “Wikipedia”, which appears in dozens of chunks and would count as a hit almost anywhere.</li>
+</ul>
+<p class="sidenote">If you copy a phrase from the PDF viewer and the script says <em>“Evidence not found”</em>, the PDF's extracted text differs from what you see. Often the cause is a hyphenated line break (“down-stream”) or a symbol. Pick a nearby phrase without the oddity. The script checks this for you, so a typo in the golden set can never look like a retrieval failure.</p>
+
+<div class="box checkpoint"><span class="label">Checkpoint</span>Rerun <code>eval_retrieval.py</code>. You should see 20 questions and three new recall numbers. Record both runs (10 starter questions, then all 20) in your results file. Did your questions score higher or lower than mine? Why might that be?</div>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="quiz">7 · Check yourself</h2>
+<p class="score"></p>
+
+<div class="quiz">
+  <p class="q">1. A question's evidence first appears at rank 4. Which recall numbers count it as a hit?</p>
+  <button class="opt">Only recall@1 counts it, not @3 or @5</button>
+  <button class="opt">All three count it, since it was found</button>
+  <button class="opt" data-correct>Only recall@5 counts it, not @1 or @3</button>
+  <button class="opt">None of them count it at any k</button>
+  <div class="explain">A hit at k means rank ≤ k. 4 ≤ 5 is a hit; 4 ≤ 3 and 4 ≤ 1 are not.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">2. Why label each golden question with an evidence phrase instead of a chunk number?</p>
+  <button class="opt" data-correct>Chunk numbers change whenever the chunk size changes</button>
+  <button class="opt">Evidence phrases make the embedding API much cheaper</button>
+  <button class="opt">Claude needs the phrase to write its answer</button>
+  <button class="opt">Chunk numbers are secret and never get stored</button>
+  <div class="explain">With 300-word chunks, “chunk 11” is different text. A phrase stays valid across chunkings, so you can compare chunk sizes fairly in lesson 3.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">3. Your golden questions copy the paper's exact wording. What's the risk?</p>
+  <button class="opt">Recall looks worse than real users will see</button>
+  <button class="opt" data-correct>Recall looks better than real users will see</button>
+  <button class="opt">The embedding model refuses to embed copied text</button>
+  <button class="opt">The cache file becomes stale after every run</button>
+  <div class="explain">Copied wording matches its source chunk almost perfectly, so recall is inflated. Real users phrase things differently. Your roadmap calls this the query/document style mismatch.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">4. recall@3 is 0.9, but Claude's answers are still often wrong. Where do you look next?</p>
+  <button class="opt">At the embedding model, since retrieval is failing</button>
+  <button class="opt">At the golden set, since 0.9 is impossible</button>
+  <button class="opt">At the cache, since it must be stale</button>
+  <button class="opt" data-correct>At the prompt and generation, since retrieval works</button>
+  <div class="explain">The right chunk reaches the prompt 90% of the time, so the failure is downstream, in generation. That's what faithfulness and LLM-as-judge (lesson 4) measure.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">5. Why measure retrieval before tuning the prompt?</p>
+  <button class="opt">Prompts cost more money to change than chunk sizes</button>
+  <button class="opt" data-correct>If the right chunk is missing, no prompt helps</button>
+  <button class="opt">Claude cannot read any prompts until retrieval is measured</button>
+  <button class="opt">Recall@k also measures how good the final answer sounds</button>
+  <div class="explain">Claude only sees the text you retrieve. A missing chunk is a missing fact, whatever the prompt says.</div>
+</div>
+
+<div class="box ask">
+  <span class="label">Stuck, curious or unconvinced?</span>
+  <p>Ask me in the terminal. Paste your recall numbers and the questions that missed, and we'll work out why together. Your misses decide what lesson 3 tests first.</p>
+</div>
+
+<p><strong>Keep:</strong> <a href="../reference/retrieval-eval.html">Retrieval eval cheat sheet</a> · <a href="../reference/rag-loop.html">RAG loop cheat sheet</a><br>
+<strong>Back:</strong> <a href="0001-the-full-rag-loop.html">Lesson 1: the full RAG loop</a><br>
+<strong>Next:</strong> lesson 3, <em>Chunking experiments</em>. Change the chunk size, rerun this eval, and let the number decide. (That's when issue #6 bites: delete the cache first.)</p>
+
+<nav class="course"><a href="0001-the-full-rag-loop.html">← Lesson 1</a><a href="../reference/retrieval-eval.html">Cheat sheet →</a></nav>
+</main>
+</body>
+</html>

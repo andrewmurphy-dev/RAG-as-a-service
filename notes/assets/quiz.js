@@ -14,6 +14,12 @@
 //     <div class="model">Model answer.</div>
 //   </div>
 //
+// Numeric answer. Accepts decimals or fractions ("0.6" or "3/5"). Explanation shows once right, or after 3 tries.
+//   <div class="numeric" data-answer="0.6" data-tolerance="0.01">
+//     <p class="q">Compute recall@3.</p>
+//     <div class="explain">Why.</div>
+//   </div>
+//
 // Score line. Put <p class="score"></p> anywhere; it shows "n / total correct on first try".
 (function () {
   function updateScore() {
@@ -64,6 +70,45 @@
     });
     box.insertBefore(ta, model);
     box.insertBefore(btn, model);
+  });
+
+  function parseNumber(raw) {
+    const s = raw.trim();
+    const frac = s.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if (frac) return parseFloat(frac[1]) / parseFloat(frac[2]);
+    return s === "" ? NaN : Number(s);
+  }
+
+  document.querySelectorAll(".numeric").forEach((box) => {
+    const answer = parseFloat(box.dataset.answer);
+    const tol = parseFloat(box.dataset.tolerance || "0.001");
+    const explain = box.querySelector(".explain");
+    const row = document.createElement("div");
+    row.className = "numeric-row";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.placeholder = "e.g. 0.6 or 3/5";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Check";
+    const fb = document.createElement("span");
+    fb.className = "fb";
+    row.append(input, btn, fb);
+    box.insertBefore(row, explain);
+    let tries = 0;
+    const check = () => {
+      const v = parseNumber(input.value);
+      if (Number.isNaN(v)) { fb.textContent = "Enter a number or a fraction."; return; }
+      tries += 1;
+      const ok = Math.abs(v - answer) <= tol;
+      box.classList.toggle("right", ok);
+      box.classList.toggle("wrong", !ok);
+      fb.textContent = ok ? "✓ Correct" : `✗ Not quite (try ${tries}/3)`;
+      if (ok || tries >= 3) box.classList.add("done");
+    };
+    btn.addEventListener("click", check);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
   });
 
   updateScore();

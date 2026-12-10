@@ -9,6 +9,8 @@
 
 - Wants **simple, short definitions first**. Long explanations up front feel vague or overwhelming. Add detail only after the one-liner lands.
 - Gets tripped up by overloaded words (send / embed / ingest) and by numbers that could be read two ways. Be literal.
+- **State the input and output types explicitly** (e.g. "a hash takes bytes and returns a 64-character string"). Leaving a foundational fact implicit frustrates them (LR-0003). Prefer precise definitions over loose ones, because they push back on vague wording.
+- Knows git well. Don't explain branches or checkout.
 - Edits in nvim. Work from `~/RAG-as-a-service/notes` (on 2026-12-02 they opened `~/understanding_rag.txt` by mistake).
 
 - **Code: the teacher writes it, and the user predicts, reads, runs, explains and breaks it on purpose** (chosen 2026-12-03). The user is learning AI-engineer skills (directing, reviewing, designing, measuring), not hand-typing. Design future lessons around reading and modifying provided code, not writing it from scratch.
@@ -16,10 +18,18 @@
 ## Progress
 - 2026-12-02: read lesson 1 up to the build section and asked many vocabulary questions (see LR-0002). **`rag_v1.py` not started yet.** Resume at lesson 1 §4 Setup (the ANTHROPIC_API_KEY step).
 - Glossary candidates waiting for evidence: ingest, chunking, corpus, top-k.
+- 2026-12-03 to 12-08: deep dives on cache, hash, .npz, binary files and data flow (the user's own notes cover them well). Created GitHub issue #6 for the stale-cache problem. Its body still has 4-space indentation, so it renders as a code block. Still no `.npz`, so step 3 hasn't been run. Still no ANTHROPIC_API_KEY.
+- 2026-12-09: wrote lesson 0002 (golden set + recall@k). Added `golden_v1.json` (10 starter questions, evidence checked against the extracted text) and `eval_retrieval.py`, and added a `.numeric` widget to quiz.js. The lesson needs only steps ①–④, so no Anthropic key is required.
+- **Rule: never write to the user's own notes (`understanding_rag.txt`, `embed.py`).** Show note text in chat instead. (2026-12-03, after an unwanted append.)
+- When they ask "what do I put in my notes", give short note content in chat and they type it in themselves. Don't answer with quiz questions instead. (2026-12-10)
+- The user approved updating `NOTES.md` and `learning-records/` (2026-12-10). Always say so when doing it.
+- 2026-12-10: on branch `lesson-2`, lesson 2 reopened. Resume at section 2 (run step 3). Still no `.npz`. See LR-0004 for what to recall-test first.
+- 2026-12-10, end of session: the user ran `--step 1` themselves (19 pages, 69,038 characters) and concluded on their own that flaws can enter when loading or chunking. **Resume at `--step 2`, then `--step 3`.** They may ask an ML researcher friend about PDF extraction and chunking: ask what the friend said.
+- Open items in `rag_v1.py`: pyright flags `msg.content[0].text` in `generate()` (fix suggested, not applied). Text cleaning is postponed until there is a baseline recall@k.
 
 ## Environment
 - `.env` at the repo root has `OPENAI_API_KEY`. No `ANTHROPIC_API_KEY` was seen on 2026-11-30, so lesson 1 asks them to add one.
-- No pyproject yet. Lessons run scripts with `uv run --with ...`.
+- The repo root has a `.venv` with all packages (and `requirements.txt`). Run `source .venv/bin/activate`, then `python rag_v1.py ...`. Opening nvim with it active also fixes pyright's import errors. The lessons still show the longer `uv run --with ...` form.
 - RAG paper (arXiv 2005.11401): 19 pages, about 9,847 words with pypdf. It gives 62 chunks at 200 words with 40 overlap. The extraction shows the "ﬁ" ligature and "down-\nstream" hyphenation, which are good failure-mode examples.
 
 ## Course plan (tentative; re-check against learning records)
