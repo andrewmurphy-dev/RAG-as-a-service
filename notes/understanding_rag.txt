@@ -415,6 +415,16 @@ what is a retrieval index?
 
 
 
+##confusion 
+
+
+
+so KNN is the method that finds the chuncks 
+
+what goes into claude is its result , the text of the top 3 chunks , along with your query
+
+
+KNN uses the emeddings to the top 3 chunks 
 
 
 
@@ -423,28 +433,126 @@ what is a retrieval index?
 
 
 
+###BETTER NOTES OF AT RUNTIME 
+
+ --step 1 and --step 2 are TESTS.
+    They show me the result, then stop. Nothing is saved.
+    I run them to check the text and chunks look right
+    before paying for step 3.
+
+
+    --step 1 TESTS LOADING
+    PDF → one long string of text
+
+    - 19 pages, 69,038 characters
+    - pypdf pulls the text out of each page and joins the pages
+    - flaws: words split in two ("com- pare"), tables get jumbled
+
+
+    --step 2 TESTS CHUNKING
+    one long string → list of 62 chunks
+
+    - each chunk = 200 words, last one = 87 (text ran out)
+    - neighbouring chunks share 40 words (overlap)
+    - flaw: can cut in the middle of a sentence
+
+
+    --step 3 IS THE REAL THING
+    loads + chunks again, turns the chunks into vectors,
+    then saves chunks + vectors to rag-paper.npz
 
 
 
-##runnign the code 
+
+  --step 3: EMBED + STORE
+    62 chunks → 62 vectors (1,536 numbers each)
+
+    - OpenAI turns each chunk into a vector
+    - saves chunks + vectors to data/rag-paper.npz
+    - run it again: it loads the file and doesn't call OpenAI
+    - careful: if I change the chunk size, I must delete the .npz,
+      or it keeps using the old chunks (issue #6)
 
 
-run the file 
-    python rag_v1.py --step 1
+
+
+remmeeber .npz is a binary file , the data is saved as raw bytes instead of readable text 
+it looks garbage , but ny program that know the format can open it 
+
+.npz is a Numpys format so Numpy and openit 
+
+
+    python -c "import numpy as np; d = np.load('data/rag-paper.npz'); print(d['chunks'][0][:200]); print(d['vectors'][0][:5])"
+
+
+    for example 
+
+        Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks Patrick Lewis†‡, Ethan Perez⋆, Aleksandra Piktus†, Fabio Petroni†, Vladimir Karpukhin†, Naman Goyal†, Heinrich Küttler†, Mike Lewis†, W
+        [ 0.00737     0.01454163 -0.00624847  0.00311089 -0.00935364]
+        RAG-as-a-service/notes/data on  lesson-2-recall !  via  v3.14.7 ❯
 
 
 
-what happened?
+    --step 4: tests the search (KNN)
 
-the PDF --> binary file went in 
-and one long string of text came out 
+     It shows me the top 3 chunks, then stops.
+    Nothing is saved. Claude is not used.
 
-load creates the text flaws 
+        - OpenAI turns my query into an embedding
+    - kNN compares it with the 62 chunk embeddings
+      and picks the 3 closest (k = 3)
+    - each chunk gets a score, higher = closer to my query
 
-turning PDF into a text is messy , so you get things like fi and down- / stream 
+    WHY: if the right chunk isn't in the top 3,
+    Claude never sees it and can't answer correctly.
 
 
-chunk passes those flaws along and can add its own , it cuts every 200 words without caring about meaning 
+
+
+    so the question is simple , K =3, so which k is the actual closest 
+
+    the first one, "[1]", it has the highest score , which is closest to your query
+
+    for example
+
+Question: Which Wikipedia dump does RAG use?
+
+[1] 0.584  we use a single Wikipedia dump for our non-parametric knowledge source. Following Lee et a...
+[2] 0.553  a wide variety of NLP tasks. 9 Broader Impact This work offers several positive societal b...
+[3] 0.498  human evaluation. To avoid any biases for screen position, which model corresponded to sen...
+
+
+
+
+    top 3 scores: 0.584  0.553  0.498
+    [1] had the answer, [2] and [3] didn't
+    kNN always gives 3 chunks, even if some are useless
+
+
+
+
+
+so the npz is not in git status on purpose it is ignored 
+
+
+
+
+why you should measure retrival first 
+
+so index is different in RAG compared to trasidional python 
+
+the index in RAG is the whole table 
+
+all the 62 rows with there embeddings and text (chunks) kept together 
+
+
+so confusion 
+
+the index is the embeddings + chunks 
+the retrieval , using your query to dint the 3 closest chuncks in the index 
+
+so the retrieval index just means the index that retrieval searches 
+
 
 
 
