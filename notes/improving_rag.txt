@@ -1,0 +1,90 @@
+#here is research that i read through articles to see how to improve RAG 
+
+
+
+"I think the biggest mistake around improving the
+system is that most people are spending too much time 
+on the actual synthesis without actually understanding 
+whether or not the data is being retrieved correctly."
+
+what is synthesis !? 
+this is the claude writing your answer 
+
+"data being retrived correctly"
+this is the right chunk is in the top 3 
+
+
+
+the mistake 
+you spend several days rewriting the prompt or trying a bigger model 
+
+what he would do:
+
+1. Create synthetic questions for each text chunk in your database
+
+these are questions written by an AI instead of a real person 
+synthetic just means artificially 
+
+a. give the AI one chunk of your paper 
+b. Ask it: "write a question that this chunk answers"
+c. save the question with that chunk 
+now you know which chunk the search should fine 
+
+
+2. Use these questions to test your retrieval system
+
+
+
+
+3. Calculate precision and recall scores to establish a baseline
+
+recall: of all the right chuncks in the paper , how many did the search find ?
+
+precision: of the chunks the search returned , how many where right ?
+
+
+
+recall --> right chunks found / all RIGHT chunks in the paper 
+precision --> right chunks found / all chunks returned 
+
+what do u mean by "right chunk?"
+
+this is a chunk that contains the answer to your question 
+
+
+
+example of recall calculation 
+
+"What are the benefits of RAG?" Say 5 chunks in the paper contain part of the answer, so there are 5 right chunks.
+
+so recall@3 is a measure to see if your answer WAS in the top 3?
+
+
+    - recall@1: was the answer in the first chunk?
+    - recall@3: was it in the first 3?
+    - recall@5: was it in the first 5?
+
+
+
+
+
+
+
+4. Identify areas for improvement based on the baseline scores
+
+
+    How it works:
+
+    1. Run the test on v1. Say you get recall@3 = 0.7 (made-up number). That's your baseline.
+    2. Look at the 3 questions that missed, and work out why each one missed.
+    3. Pick a fix that matches the reason.
+    4. Run the test again. If the score is above 0.7, it probably helped. If not, undo it.
+
+
+
+
+
+metadata = facts about a chunk (date, author, section)
+use it to filter BEFORE the search, like WHERE in SQL
+
+needed for questions like "latest...", which kNN can't work out
