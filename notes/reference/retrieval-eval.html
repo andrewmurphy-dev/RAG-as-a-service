@@ -27,9 +27,10 @@
 ranks = [1, 4, 2, 9, 3]  →  recall@1 = 0.2   recall@3 = 0.6   recall@5 = 0.8</code></pre>
 
 <h2>Core lines</h2>
-<pre><code>q_vectors = embed(questions)              # (n_q, 1536), one API call
-scores    = q_vectors @ vectors.T         # (n_q, n_chunks)
-rankings  = np.argsort(-scores, axis=1)   # chunk ids, best first, per question</code></pre>
+<pre><code>question_vectors = embed(questions)      # (n_questions, 1536), one API call
+# then, for each question:
+scores     = vectors @ question_vector   # (n_chunks,): one score per chunk
+best_first = np.argsort(scores)[::-1]    # chunk numbers, best first</code></pre>
 
 <h2>Golden-set rules</h2>
 <ul>
@@ -50,7 +51,7 @@ rankings  = np.argsort(-scores, axis=1)   # chunk ids, best first, per question<
 
 <h2>Run it</h2>
 <pre><code>cd notes
-uv run --with openai --with pypdf --with numpy --with python-dotenv python eval_retrieval.py [golden.json]</code></pre>
+python eval_retrieval.py</code></pre>
 <p>Source: <a href="https://jxnl.co/writing/2024/05/22/systematically-improving-your-rag/">Jason Liu, Systematically Improving Your RAG</a>.</p>
 
 <nav class="course"><a href="../lessons/0002-measuring-retrieval-recall-at-k.html">← Lesson 2</a><a href="rag-loop.html">RAG loop cheat sheet →</a></nav>

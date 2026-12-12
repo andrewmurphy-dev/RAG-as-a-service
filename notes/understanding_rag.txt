@@ -527,7 +527,13 @@ Question: Which Wikipedia dump does RAG use?
     top 3 scores: 0.584  0.553  0.498
     [1] had the answer, [2] and [3] didn't
     kNN always gives 3 chunks, even if some are useless
+    so [1] is the answer , the 12th index
 
+
+###confusion 
+
+
+    `[1]`, `[2]` and `[3]` are 3 separate chunks, each about 200 words. They aren't sentences from one chunk.
 
 
 
@@ -555,4 +561,59 @@ so the retrieval index just means the index that retrieval searches
 
 
 
+
+### MEASURING THE SEARCH
+
+    goal: get my first score for how good my search is
+
+    eval_retrieval.py
+    - tests the search (retrieval) on 10 questions at once
+    - in:  golden_v1.json (questions + answers) + rag-paper.npz (the index)
+    - out: the rank of each answer + recall@1, @3, @5
+    - no Claude, nothing saved
+
+    baseline = my first score, before any changes
+    - every change (remove references, split by sentence, docling)
+      gets tested against it
+    - score goes up → keep the change
+    - score goes down → undo it
+
+    MY BASELINE (v1: pypdf, 200-word chunks, 40 overlap):
+    recall@1: ___   recall@3: ___   recall@5: ___
+
+
+
+
+
+ RECALL@K: MY BASELINE (v1)
+
+    rank = the place where the chunk with the answer came in the search
+           (1 = first place)
+
+    recall@k = how many of my 10 questions had the chunk with the answer
+               in the top k places, divided by 10
+
+    each bigger k contains the smaller ones:
+    recall@5 contains recall@3, and recall@3 contains recall@1
+    (anything in 1st place is also in the top 3 and the top 5)
+    so I never add the three numbers together
+
+    MY RESULTS (10 questions):
+
+    recall@1 = 4/10 = 0.40   rank 1:
+      Wikipedia snapshot, hardware, document encoder, cut up the articles
+
+    recall@3 = 5/10 = 0.50   ranks 1 to 3:
+      the same 4 + two RAG variants (rank 3)
+
+    recall@5 = 7/10 = 0.70   ranks 1 to 5:
+      the same 5 + gpu to search (rank 4) + change what it knows (rank 5)
+
+    never found in the top 5 (3 questions):
+      how big is the model (38), writing stories (18), fact-checking (48)
+
+    WHAT IT MEANS:
+    TOP_K = 3, so Claude only gets the top 3 chunks.
+    recall@3 = 0.50 → for 5 of my 10 questions,
+    Claude never sees the chunk with the answer.
 
