@@ -64,6 +64,7 @@ so recall@3 is a measure to see if your answer WAS in the top 3?
     - recall@3: was it in the first 3?
     - recall@5: was it in the first 5?
 
+recall@k: thefraction of golden questions whose answer appears somewhere in the top k retrieved chunks. 1.0 = every question's answer was retrieved; 0.0 = none was.
 
 
 
@@ -87,4 +88,19 @@ so recall@3 is a measure to see if your answer WAS in the top 3?
 metadata = facts about a chunk (date, author, section)
 use it to filter BEFORE the search, like WHERE in SQL
 
+
 needed for questions like "latest...", which kNN can't work out
+
+
+
+Golden set: a fixed list of test questions, each labelled with the right answer. For retrieval, “the right answer” means where in the corpus the answer lives.
+
+
+each golden item is a question + evidence phrase 
+A retrieved chunk counts as a hit if it contains the evidence phrase.
+
+for example 
+
+    ❯   {"question": "How do they cut up the Wikipedia articles?", "evidence": "split into
+  disjoint 100-word chunks"}
+

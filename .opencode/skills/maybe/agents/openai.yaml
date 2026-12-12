@@ -1,0 +1,5 @@
+interface:
+  display_name: "Maybe"
+  short_description: "Record a design thought that might become a decision"
+policy:
+  allow_implicit_invocation: false

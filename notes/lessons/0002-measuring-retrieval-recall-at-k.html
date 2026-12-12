@@ -19,7 +19,7 @@
   <p>You'll run one command and get a number that says how well your retriever works:</p>
 <pre><code>$ python eval_retrieval.py
 ...
-20 questions · 62 chunks · chunk size 200 words
+20 questions, 62 chunks
 recall@1: 0.__
 recall@3: 0.__
 recall@5: 0.__</code></pre>
@@ -119,17 +119,17 @@ uv run ... python rag_v1.py --step 4 "Which Wikipedia dump does RAG use?"</code>
 <p>Two new files in <code>notes/</code>:</p>
 <ul>
   <li><code>golden_v1.json</code>: 10 starter questions. I checked every evidence phrase against the paper's extracted text. Note that four are written casually (“do i need a gpu…”), the way a real user types.</li>
-  <li><code>eval_retrieval.py</code>: about 60 lines. It reuses <code>build_index()</code> and <code>embed()</code> from <code>rag_v1.py</code>, so it measures <em>your</em> retriever, not a copy.</li>
+  <li><code>eval_retrieval.py</code>: about 65 lines that read top to bottom. It reuses <code>build_index()</code> and <code>embed()</code> from <code>rag_v1.py</code>, so it measures <em>your</em> retriever, not a copy.</li>
 </ul>
 
 <h3>Read it first</h3>
 <p>Open <code>eval_retrieval.py</code> and find these three lines. Explain each in your notes in your own words:</p>
-<pre><code>q_vectors = rag_v1.embed(questions)        # (a)
-scores = q_vectors @ vectors.T             # (b)
-rankings = np.argsort(-scores, axis=1)     # (c)</code></pre>
+<pre><code>question_vectors = rag_v1.embed(questions)   # (a)
+scores = vectors @ question_vector           # (b)
+best_first = np.argsort(scores)[::-1]        # (c)</code></pre>
 <div class="recall">
-  <p class="q">Line (b) is your lesson-1 “MVP line” for many questions at once. With 10 questions and 62 chunks, what's the shape of <code>scores</code>, and what is one row?</p>
-  <div class="model"><code>(10, 62)</code>. Each row is one question's score against every chunk, the same 62 numbers <code>vectors @ q</code> gave you for a single question. (a) embeds all 10 questions in one API call; (c) sorts each row so the best-scoring chunk ids come first.</div>
+  <p class="q">Line (b) is your lesson-1 “MVP line”, run once per question inside the loop. What's the shape of <code>scores</code>, and what does one number in it mean?</p>
+  <div class="model"><code>(62,)</code>: one score per chunk, for the current question. It's the same line as <code>retrieve()</code> in <code>rag_v1.py</code>. (a) embeds all 10 questions in one OpenAI call; (c) sorts the 62 chunk numbers so the best-scoring chunk comes first.</div>
 </div>
 
 <h3>Predict, then run</h3>
@@ -137,7 +137,7 @@ rankings = np.argsort(-scores, axis=1)     # (c)</code></pre>
   <p class="q">Write your prediction: what will recall@1, recall@3 and recall@5 be? Which question do you expect to miss, and why?</p>
   <div class="model">There's no right number, only an honest guess. The point is to notice what surprises you. Good candidates to miss: the casual ones (“what broke when they tried it for writing stories”) whose words don't match the paper's, and questions whose answer sits in the appendix next to unrelated material.</div>
 </div>
-<pre><code>uv run --with openai --with pypdf --with numpy --with python-dotenv python eval_retrieval.py</code></pre>
+<pre><code>python eval_retrieval.py</code></pre>
 <p>The output lists each question with its rank, flags misses at k = 3, and ends with the three recall numbers.</p>
 
 <h3>Investigate one miss</h3>
