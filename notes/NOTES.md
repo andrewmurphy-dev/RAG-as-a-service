@@ -29,6 +29,7 @@
 - Use the user's real runs as examples, not made-up tables. Avoid numbers that mean two things at once. Under frustration, start again from their real output and ask them to say it in their own words.
 - 2026-12-12, later: ran `eval_retrieval.py` themselves. **Baseline (v1): recall@1 0.40, recall@3 0.50, recall@5 0.70.** Misses @3: model size (38), gpu (4), change what it knows (5), fact-checking (48), stories (18). The user called it the worst session so far. Long confusion over recall@k: they added 4+5+7 = 16. It clicked only when the three lists were written out by question name and they saw recall@3 contains recall@1. Lesson: write the actual items out, never explain via counts alone.
 - **The user says they can't read code yet and finds it a big weakness.** Next sessions: build code-reading in small steps. Run a few lines, print the values, then read the line that made them. Never hand over a whole file to read.
+- 2026-12-13 (Sunday): the user is sick. Keep answers very short and don't push. Asked what "augmented" means in RAG.
 - Next: step 5 (no Anthropic key needed), or investigate one far miss with `--step 4`.
 - Open items in `rag_v1.py`: pyright flags `msg.content[0].text` in `generate()` (fix suggested, not applied). Text cleaning is postponed until there is a baseline recall@k.
 
