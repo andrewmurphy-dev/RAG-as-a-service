@@ -433,7 +433,7 @@ KNN uses the emeddings to the top 3 chunks
 
 
 
-###BETTER NOTES OF AT RUNTIME 
+###lesson 1 
 
  --step 1 and --step 2 are TESTS.
     They show me the result, then stop. Nothing is saved.
@@ -508,6 +508,71 @@ it looks garbage , but ny program that know the format can open it
 
 
 
+      --step 5: TESTS BUILDING THE PROMPT (augment)
+    python rag_v1.py --step 5 "Which Wikipedia dump does RAG use?"
+
+    what it does:
+    1. loads the chunks + embeddings from rag-paper.npz (no new ingest)
+    2. retrieval: finds the top 3 chunks for my query (same as step 4)
+    3. builds the prompt: my query + the TEXT of the 3 chunks, numbered [1] [2] [3]
+    4. prints the rules (system prompt) and the prompt, then stops
+
+    - no Claude, nothing saved
+    - why: check what Claude will get before paying for step 6
+
+
+
+    what is system prompt?
+    this is the rules, kept seperate from the prompt  , 
+    The system prompt exists to force the model out of "random text completion mode" and into "specific task execution mode" by locking in:
+• Identity: Who it is supposed to be (an assistant, a coder, a support bot).
+• Behavior: How it must respond (helpful, concise, refusing dangerous requests).
+• Output rules: How to structure the answer (JSON, markdown, tool calls) so software doesn't break.
+    
+
+
+
+   CONFUSION: HOW IS THE PROMPT MADE?
+
+    - the USER prompt is NOT made by an AI
+    - build_prompt() in rag_v1.py fills in a template:
+            Question: my query
+    - the query = what I type in quotes on the command line
+    - golden_v1.json is only for testing (eval_retrieval.py), not for rag_v1.py
+
+    SYSTEM = the rules, sent next to the prompt (same every time)
+    USER   = the 3 chunks + my query (different every time)
+
+
+
+
+    -- Step 6 sends the SYSTEM and USER parts to Claude, and Claude writes the answer. It needs the Anthropic key in .env.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+###LESSON 2  MEASURING YOUR SEARCH AND GETTING THE BASELINE 
 
     so the question is simple , K =3, so which k is the actual closest 
 
@@ -617,3 +682,15 @@ so the retrieval index just means the index that retrieval searches
     recall@3 = 0.50 → for 5 of my 10 questions,
     Claude never sees the chunk with the answer.
 
+
+
+i also think its good to save the baseline results 
+
+
+    WHY SAVE THE BASELINE
+
+    - every change gets compared to it: better or worse?
+    - the terminal output disappears, the file doesn't
+    - saving the settings with the score shows exactly what produced it
+    - in git, it records how the project improved over time
+    - shows real numbers in interviews ("recall@3 went from 0.50 to ...")
