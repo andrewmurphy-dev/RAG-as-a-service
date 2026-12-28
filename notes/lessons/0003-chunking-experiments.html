@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chunking Experiments</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+<main>
+
+<p class="meta">Lesson 3 · RAG for Project 1 · about 45 minutes</p>
+<h1>Chunking experiments</h1>
+<p class="subtitle">Change how the paper is cut up, and let your baseline decide if it helped.</p>
+
+<div class="box checkpoint">
+  <span class="label">Today's win</span>
+  <p>One new line in your results file: recall@3 with the references removed, next to your baseline of <strong>0.50</strong>.</p>
+</div>
+
+<ol class="toc">
+  <li><a href="#what">What you're changing</a> · 5 min</li>
+  <li><a href="#loop">The experiment loop</a> · 5 min</li>
+  <li><a href="#a">Experiment A: remove the references</a> · 15 min</li>
+  <li><a href="#b">Experiment B: chunk size (optional)</a> · 15 min</li>
+  <li><a href="#quiz">Check yourself</a> · 5 min</li>
+</ol>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="what">1 · What you're changing</h2>
+<p><strong>Chunking</strong> is how the paper's text is cut into pieces before they're embedded. Right now, v1 cuts every 200 words, with 40 words of overlap, which gives 62 chunks.</p>
+<p>About a third of the paper's text is the <strong>references</strong> list: titles and author names of other papers. Your professor's point: those chunks rarely answer a question, but you still pay to embed them, and they can take a top-3 spot from a useful chunk.</p>
+<p>Chroma tested many chunking methods and found that “the choice of chunking strategy can have a significant impact on retrieval performance”.<sup><a href="https://www.trychroma.com/research/evaluating-chunking">1</a></sup></p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="loop">2 · The experiment loop</h2>
+<p>Every experiment in this lesson is the same four steps:</p>
+<ol>
+  <li><strong>Change one thing</strong> in <code>rag_v1.py</code>.</li>
+  <li><strong>Delete the cache</strong>: <code>rm data/rag-paper.npz</code>.</li>
+  <li><strong>Run the eval</strong>: <code>python eval_retrieval.py</code>.</li>
+  <li><strong>Write the result</strong> in <code>lesson-0002-results.md</code>, under your baseline.</li>
+</ol>
+
+<div class="box warn">
+  <span class="label">Don't skip step 2</span>
+  <p>If <code>rag-paper.npz</code> exists, <code>rag_v1.py</code> loads the <em>old</em> chunks and ignores your change. You'd measure the baseline again and think your change did nothing. That's issue #6.</p>
+</div>
+
+<p>Change <strong>one</strong> thing at a time. If you change two things and recall goes up, you can't tell which one helped.</p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="a">3 · Experiment A: remove the references</h2>
+<p>I added a switch to <code>rag_v1.py</code>, line 39:</p>
+<pre><code>REMOVE_REFERENCES = False</code></pre>
+<p>When it's <code>True</code>, the references list is cut out of the text before chunking. The appendix after it is kept, because two of your golden answers are in there. I checked that all 10 answer phrases are still in the text afterwards.</p>
+
+<div class="recall">
+  <p class="q">Predict first: with the references gone, will recall@3 go up, stay at 0.50, or go down? Write your guess down.</p>
+  <div class="model">There's no right guess. The point is to compare your guess with the real number. Fewer chunks means fewer wrong chunks competing for the top 3, so it may go up. But none of your 5 misses were obviously beaten by reference chunks, so it may also stay the same.</div>
+</div>
+
+<p>Then, from <code>notes/</code>:</p>
+<ol>
+  <li>Set <code>REMOVE_REFERENCES = True</code> and save.</li>
+  <li><code>rm data/rag-paper.npz</code></li>
+  <li><code>python rag_v1.py --step 2</code>: it should now say <strong>44 chunks</strong>, not 62.</li>
+  <li><code>python eval_retrieval.py</code> (rebuilds the cache: one small OpenAI call).</li>
+</ol>
+
+<div class="box checkpoint"><span class="label">Checkpoint</span>Add a section to <code>lesson-0002-results.md</code>: “Experiment A: references removed”, with the settings, the three recall numbers, and the misses. Is recall@3 above, equal to, or below 0.50?</div>
+
+<p>Even if recall stays the same, you've cut the chunks from 62 to 44, so embedding costs about 30% less for the same result. That still counts as a win.</p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="b">4 · Experiment B: chunk size (optional)</h2>
+<p>Keep whichever setting won experiment A. Then change <code>CHUNK_WORDS</code> (line 36) from 200 to <strong>100</strong>, delete the cache, and run the eval. Then try <strong>300</strong>. Keep <code>OVERLAP</code> at 40.</p>
+<p>Smaller chunks are more focused, but an answer is more likely to be split across two of them. Bigger chunks hold more context, but mix several topics into one vector. Your numbers decide which matters more for this paper.</p>
+
+<!-- ───────────────────────────────────────── -->
+<h2 id="quiz">5 · Check yourself</h2>
+<p class="score"></p>
+
+<div class="quiz">
+  <p class="q">1. You change <code>CHUNK_WORDS</code> but don't delete <code>rag-paper.npz</code>. What does the eval measure?</p>
+  <button class="opt">The new chunks, with fresh embeddings</button>
+  <button class="opt" data-correct>The old chunks from the cache</button>
+  <button class="opt">Nothing, the script stops with errors</button>
+  <button class="opt">Half old chunks and half new</button>
+  <div class="explain">The cache exists, so <code>build_index()</code> loads it and never re-chunks. Always delete it after a chunking change.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">2. Why change only one thing per experiment?</p>
+  <button class="opt" data-correct>So each score change has one cause</button>
+  <button class="opt">Because the API allows only one change</button>
+  <button class="opt">So the cache file stays the same</button>
+  <button class="opt">Because two changes always cancel each other</button>
+  <div class="explain">With two changes, a better score could come from either one, or from one helping while the other hurts.</div>
+</div>
+
+<div class="quiz">
+  <p class="q">3. With the references removed, recall@3 is 0.50 again, the same as the baseline. What do you conclude?</p>
+  <button class="opt">Recall got worse, so undo it now</button>
+  <button class="opt">The eval is broken and needs fixing</button>
+  <button class="opt">References always help the search find answers</button>
+  <button class="opt" data-correct>Search quality unchanged, but embedding cost lower</button>
+  <div class="explain">Same recall with 18 fewer chunks to embed. Keep it: it's cheaper and no worse.</div>
+</div>
+
+<div class="box source">
+  <span class="label">Primary source</span>
+  <p>Brandon Smith and Anton Troynikov, <a href="https://www.trychroma.com/research/evaluating-chunking">“Evaluating Chunking Strategies for Retrieval”</a>, Chroma technical report, 2024. Read the results tables: they test chunk size and overlap, just like you're doing.</p>
+</div>
+
+<div class="box ask">
+  <span class="label">Stuck or surprised?</span>
+  <p>Paste your new numbers in the terminal and ask me. If recall went down, we'll look at which question changed and why.</p>
+</div>
+
+<p><strong>Keep:</strong> <a href="../reference/retrieval-eval.html">Retrieval eval cheat sheet</a> · <a href="../reference/rag-loop.html">RAG loop cheat sheet</a><br>
+<strong>Back:</strong> <a href="0002-measuring-retrieval-recall-at-k.html">Lesson 2: measuring retrieval</a></p>
+
+<nav class="course"><a href="0002-measuring-retrieval-recall-at-k.html">← Lesson 2</a><a href="../reference/retrieval-eval.html">Cheat sheet →</a></nav>
+</main>
+</body>
+</html>

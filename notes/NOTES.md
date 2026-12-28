@@ -38,6 +38,9 @@
 - The repo root has a `.venv` with all packages (and `requirements.txt`). Run `source .venv/bin/activate`, then `python rag_v1.py ...`. Opening nvim with it active also fixes pyright's import errors. The lessons still show the longer `uv run --with ...` form.
 - RAG paper (arXiv 2005.11401): 19 pages, about 9,847 words with pypdf. It gives 62 chunks at 200 words with 40 overlap. The extraction shows the "ﬁ" ligature and "down-\nstream" hyphenation, which are good failure-mode examples.
 
+## When system design starts (the user asks this often; give the same answer every time)
+- 2026-12-28: system design / code architecture starts at **lesson 5** (FastAPI + pgvector), run with `/grill-with-docs`. Plan: finish lesson 3 (experiments 2 and 3: sentence splitting, Docling), then **skip lesson 4 for now** (it needs an LLM key, which uni blocks) and go straight to lesson 5. Say how many steps away they are.
+
 ## Course plan (tentative; re-check against learning records)
 1. The full RAG loop: v1 over the paper (lesson 0001)
 2. Measure it: golden set + recall@k (it must come before any tuning)

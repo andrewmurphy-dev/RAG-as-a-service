@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 from dotenv import load_dotenv
-from pypdf import PdfReader
+from Pypdf import PdfReader
 
 load_dotenv()  # finds the repo-root .env (OPENAI_API_KEY, ANTHROPIC_API_KEY)
 
@@ -36,6 +36,7 @@ MODEL = "claude-haiku-5-5"
 CHUNK_WORDS = 200  # words per chunk
 OVERLAP = 40  # words shared by neighbouring chunks
 TOP_K = 3  # how many chunks go into the prompt
+REMOVE_REFERENCES = True
 
 SYSTEM = """You answer questions using only the numbered context passages from a research paper.
 Cite the passages you used like [1] or [2].
@@ -50,7 +51,12 @@ If the passages do not contain the answer, reply exactly:
 
 def load_text(path):
     """① Load: PDF → one long string of text."""
-    return "\n".join(page.extract_text() for page in PdfReader(path).pages)
+    text = "\n".join(page.extract_text() for page in PdfReader(path).pages)
+    if REMOVE_REFERENCES:
+        start = text.find("References\n[1]")
+        end = text.find("Appendices for")
+        text = text[:start] + text[end:]
+    return text
 
 
 def chunk_words(text, size=CHUNK_WORDS, overlap=OVERLAP):
