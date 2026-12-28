@@ -694,3 +694,37 @@ i also think its good to save the baseline results
     - saving the settings with the score shows exactly what produced it
     - in git, it records how the project improved over time
     - shows real numbers in interviews ("recall@3 went from 0.50 to ...")
+
+
+
+Lesson 3 chuncking experiments (professors idea) so theres 3 experiements  
+
+
+so basically what we are doing is splitting the paper re organizing it 
+
+so we are remocing the references section in the paper 
+split the sentences / paragrpaghs 
+switch pypdf --> docling 
+
+docling is a tool that turns a pdf into texr , like pypdf , but it keeps the structure 
+its an open source lib 
+
+
+pypdf --> gives u a one long string , with headings, paragrapghs are all meshed together 
+docling --> this gives u a markdown , headings stay headings, paragrapghs stay seperate 
+and tables stay tables
+
+
+
+ EXPERIMENT 1 : remove references (44 chunks)
+    recall@1: 0.40   recall@3: 0.40   recall@5: 0.60
+    baseline was:     recall@3: 0.50
+    → worse by 1 question (two RAG variants: rank 3 → 4)
+    → undo it: REMOVE_REFERENCES = False
+    so it looks like this was only removing the references  
+    so this made it worse 
+
+
+  EXPERIMENT 2: this looks like this experiment is splitting the sentences and the paragrapghs 
+
+  what confuses me in code how can we know what a sentence is and a paragrapgh 
